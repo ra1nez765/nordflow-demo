@@ -1,0 +1,2811 @@
+<!doctype html>
+<html lang="ru">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NordFlow — Веб-сервисы и Мини-CRM под ключ</title>
+  
+  
+  
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f5257'/%3E%3Cpath d='M9.5 22.5V9.5L22.5 22.5V9.5' fill='none' stroke='%23faf9f6' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>:root {
+  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  --bg: #faf9f6;
+  --surface: #ffffff;
+  --surface-subtle: #f3f1ec;
+  --surface-hover: #f8f7f3;
+  --surface-ink: #141716;
+
+  --border: rgba(20, 23, 22, 0.09);
+  --border-strong: rgba(20, 23, 22, 0.16);
+
+  --ink: #141716;
+  --ink-secondary: #3f4643;
+  --ink-muted: #5d6662;
+
+  --accent: #0f5257;
+  --accent-hover: #0a3c40;
+  --accent-soft: #e9f3f3;
+  --accent-ink: #0b4145;
+
+  --green: #115e3b;
+  --green-soft: #eaf5ef;
+  --amber: #8c4f05;
+  --amber-soft: #fdf5e6;
+  --red: #99261b;
+  --red-soft: #fdf0ee;
+  --plum: #57308c;
+  --plum-soft: #f3effa;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow-sm: 0 1px 2px rgba(20, 23, 22, 0.04);
+  --shadow-card: 0 10px 30px -12px rgba(20, 23, 22, 0.09), 0 1px 3px rgba(20, 23, 22, 0.04);
+  --shadow-lift: 0 18px 40px -14px rgba(20, 23, 22, 0.14), 0 2px 6px rgba(20, 23, 22, 0.05);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: rgba(20, 23, 22, 0.06);
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.container {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ==================== TOPBAR ==================== */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(250, 249, 246, 0.88);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 64px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+  min-height: 38px;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #faf9f6;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.mode-tabs {
+  display: inline-flex;
+  background: var(--surface-subtle);
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  gap: 3px;
+}
+
+.tab-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tab-btn:hover:not(.active) {
+  color: var(--ink);
+}
+
+.tab-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(20, 23, 22, 0.08);
+}
+
+.tab-badge {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  background: var(--accent);
+  color: #faf9f6;
+  font-size: 0.72rem;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  min-height: 32px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.status-pill .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9ca3af;
+  flex-shrink: 0;
+}
+
+.status-pill.live .dot { background: var(--green); }
+.status-pill.demo .dot { background: var(--accent); }
+
+/* ==================== BUTTONS ==================== */
+.btn {
+  min-height: 38px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  border: 1px solid transparent;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--accent);
+  color: #faf9f6;
+}
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  border-color: rgba(20, 23, 22, 0.24);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink-secondary);
+  border-color: var(--border);
+}
+.btn-ghost:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface-subtle);
+}
+
+.btn-full { width: 100%; }
+
+.link-btn {
+  background: none;
+  border: 0;
+  color: var(--accent-ink);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  padding: 4px 6px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ==================== HERO ==================== */
+.hero {
+  position: relative;
+  padding: 56px 0 44px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(68% 60% at 78% 20%, rgba(15, 82, 87, 0.08) 0%, transparent 65%),
+    radial-gradient(50% 50% at 15% 80%, rgba(180, 140, 80, 0.07) 0%, transparent 60%),
+    radial-gradient(rgba(20, 23, 22, 0.085) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.35) 85%, transparent);
+}
+
+.hero-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.15fr 0.95fr;
+  gap: 36px;
+  align-items: center;
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+h1 {
+  margin: 0 0 18px;
+  font-size: clamp(1.95rem, 3.5vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.lead {
+  margin: 0 0 26px;
+  color: var(--ink-secondary);
+  font-size: 1.04rem;
+  line-height: 1.6;
+  max-width: 56ch;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.trust-row {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.trust-row li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trust-row svg {
+  color: var(--green);
+  flex-shrink: 0;
+}
+
+/* Mini-CRM Preview Window */
+.preview-window {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lift);
+  overflow: hidden;
+  animation: floatIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes floatIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.preview-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 16px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.window-dots {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.window-dots span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(20, 23, 22, 0.18);
+}
+
+.window-path {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.preview-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--border);
+}
+
+.preview-stat {
+  padding: 14px 16px;
+  display: grid;
+  gap: 3px;
+}
+
+.preview-stat + .preview-stat {
+  border-left: 1px solid var(--border);
+}
+
+.metric-lbl {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.metric-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.preview-feed {
+  padding: 12px 16px 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.preview-feed-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  padding-bottom: 2px;
+}
+
+.preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.preview-row:hover {
+  transform: translateX(2px);
+  border-color: var(--border-strong);
+}
+
+.preview-row-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.preview-row-main strong {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.preview-row-main span {
+  font-size: 0.77rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==================== CHIPS ==================== */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chip-accent { background: var(--accent-soft); color: var(--accent-ink); }
+.chip-green { background: var(--green-soft); color: var(--green); }
+.chip-amber { background: var(--amber-soft); color: var(--amber); }
+.chip-red { background: var(--red-soft); color: var(--red); }
+.chip-bot { background: var(--plum-soft); color: var(--plum); margin-top: 6px; }
+.chip-featured { background: rgba(233, 243, 243, 0.14); color: #b7e1e2; border: 1px solid rgba(183, 225, 226, 0.24); }
+
+/* ==================== SERVICES ==================== */
+.services {
+  padding: 52px 0 40px;
+}
+
+.section-kicker {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-ink);
+  margin-bottom: 8px;
+}
+
+.section-head h2 {
+  margin: 0 0 8px;
+  font-size: clamp(1.45rem, 2.5vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.section-head p {
+  margin: 0 0 26px;
+  color: var(--ink-secondary);
+  font-size: 0.98rem;
+}
+
+.cards-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.service-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.service-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lift);
+  border-color: var(--border-strong);
+}
+
+.service-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.service-num {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.service-card h3 {
+  margin: 2px 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.service-card p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.93rem;
+  line-height: 1.55;
+  flex: 1;
+}
+
+.price-line {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 1.05rem;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--ink);
+}
+
+/* Featured Deep Spruce Graphite Card */
+.service-card.featured {
+  background: var(--surface-ink);
+  border-color: var(--surface-ink);
+  color: #faf9f6;
+  box-shadow: var(--shadow-card);
+}
+
+.service-card.featured:hover {
+  border-color: #262c2a;
+  box-shadow: var(--shadow-lift);
+}
+
+.service-card.featured .service-num {
+  color: rgba(250, 249, 246, 0.5);
+}
+
+.service-card.featured h3 {
+  color: #faf9f6;
+}
+
+.service-card.featured p {
+  color: rgba(250, 249, 246, 0.78);
+}
+
+.service-card.featured .price-line {
+  color: #faf9f6;
+  border-top-color: rgba(250, 249, 246, 0.14);
+}
+
+/* ==================== LEAD FORM ==================== */
+.lead-section {
+  padding: 40px 0 64px;
+}
+
+.lead-grid {
+  display: grid;
+  grid-template-columns: 0.95fr 1.15fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.lead-info h2 {
+  margin: 0 0 10px;
+  font-size: clamp(1.45rem, 2.5vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.lead-info p {
+  color: var(--ink-secondary);
+  margin: 0 0 18px;
+  font-size: 0.98rem;
+}
+
+.hint-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  padding: 13px 16px;
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.hint-box strong {
+  color: var(--ink);
+}
+
+.lead-form {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 26px;
+  box-shadow: var(--shadow-card);
+  display: grid;
+  gap: 15px;
+}
+
+.form-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-row { display: grid; gap: 6px; }
+.form-row label {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+}
+
+input, select, textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  color: var(--ink);
+  background: var(--surface);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+textarea { min-height: 88px; resize: vertical; }
+
+input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.form-error {
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--red-soft);
+  color: var(--red);
+  font-weight: 600;
+  font-size: 0.88rem;
+  border: 1px solid rgba(153, 38, 27, 0.18);
+}
+
+.form-success {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 700;
+  font-size: 0.9rem;
+  border: 1px solid rgba(17, 94, 59, 0.18);
+}
+
+.success-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ==================== CRM PANEL ==================== */
+.crm-wrap { padding: 32px 0 60px; }
+
+.crm-auth-card {
+  max-width: 500px;
+  margin: 40px auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 30px;
+  box-shadow: var(--shadow-card);
+}
+
+.auth-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 12px;
+}
+
+.crm-auth-card h2 {
+  margin: 0 0 8px;
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.crm-auth-card p {
+  margin: 0 0 20px;
+  color: var(--ink-secondary);
+  font-size: 0.94rem;
+}
+
+.pin-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.pin-form input {
+  flex: 1 1 190px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.crm-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.crm-header h2 {
+  margin: 0 0 4px;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.muted { margin: 0; color: var(--ink-muted); font-size: 0.9rem; }
+
+.crm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.view-toggle {
+  display: inline-flex;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+  gap: 2px;
+}
+
+.toggle-btn {
+  min-height: 32px;
+  padding: 5px 13px;
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.toggle-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(20, 23, 22, 0.08);
+}
+
+/* KPI Grid */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.kpi-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.kpi-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.accent-teal { color: var(--accent); }
+.accent-amber { color: var(--amber); }
+.accent-green { color: var(--green); }
+
+/* Toolbar */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.search-box {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+
+.search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.search-box input {
+  padding-left: 36px;
+}
+
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pill {
+  min-height: 36px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.pill:hover:not(.active) {
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
+}
+
+.pill.active {
+  background: var(--surface-ink);
+  color: #faf9f6;
+  border-color: var(--surface-ink);
+}
+
+/* ==================== CRM TABLE (Notion/Linear Craft) ==================== */
+.table-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.table-scroll { overflow-x: auto; }
+
+.leads-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 840px;
+}
+
+.leads-table th, .leads-table td {
+  padding: 13px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.leads-table th {
+  background: var(--surface-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+.leads-table tbody tr {
+  transition: background 0.12s ease;
+}
+
+.leads-table tbody tr:hover {
+  background: var(--surface-hover);
+}
+
+.leads-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.leads-table tr.highlight-row {
+  background: var(--accent-soft);
+}
+
+.cell-title {
+  font-weight: 700;
+  display: block;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-sub {
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  display: block;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Borderless Notion/Linear inline editing */
+.budget-edit,
+.note-input {
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 7px;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.budget-edit {
+  margin-top: 5px;
+  margin-left: -8px;
+  min-height: 34px;
+  max-width: 142px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  color: var(--ink);
+}
+
+.note-input {
+  margin-top: 6px;
+  margin-left: -8px;
+  width: calc(100% + 8px);
+  min-height: 34px;
+  font-size: 0.84rem;
+  padding: 4px 8px;
+  color: var(--ink-secondary);
+}
+
+.note-input::placeholder {
+  color: rgba(93, 102, 98, 0.72);
+}
+
+.budget-edit:hover,
+.note-input:hover {
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.budget-edit:focus,
+.note-input:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(15, 82, 87, 0.12);
+}
+
+.status-select {
+  min-height: 34px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-width: 128px;
+  padding: 4px 10px;
+  border-color: var(--border);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.status-select:hover {
+  border-color: var(--border-strong);
+}
+
+.btn-del {
+  min-height: 34px;
+  padding: 5px 11px;
+  border-radius: 7px;
+  border: 1px solid rgba(153, 38, 27, 0.22);
+  background: var(--red-soft);
+  color: var(--red);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-del:hover {
+  border-color: rgba(153, 38, 27, 0.42);
+}
+
+.btn-del.confirming {
+  background: var(--red);
+  color: #fff;
+  border-color: var(--red);
+}
+
+.empty-state {
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 0.94rem;
+}
+
+/* ==================== KANBAN ==================== */
+.kanban-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(228px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+}
+
+.kanban-col {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kanban-col.drag-over {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.kanban-col-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.kanban-col-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.kanban-col-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
+.stage-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.stage-dot.stage-new { background: var(--accent); }
+.stage-dot.stage-progress { background: #c27803; }
+.stage-dot.stage-call { background: var(--plum); }
+.stage-dot.stage-won { background: var(--green); }
+.stage-dot.stage-lost { background: var(--red); }
+
+.kanban-col-sum {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.kanban-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 7px;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+  box-shadow: var(--shadow-sm);
+  cursor: grab;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.kanban-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card);
+}
+
+.kanban-card:active {
+  cursor: grabbing;
+}
+
+.kanban-card.is-dragging {
+  opacity: 0.48;
+  transform: scale(0.98);
+}
+
+.kanban-card-title {
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.kanban-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.kanban-actions .status-select {
+  min-width: 0;
+  flex: 1;
+}
+
+/* ==================== API INSPECTOR ==================== */
+.api-log-box {
+  margin-top: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px 16px;
+}
+
+.api-log-box summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+}
+
+.api-log-box summary::-webkit-details-marker {
+  display: none;
+}
+
+.api-log-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.api-log-mono {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.api-log-count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.api-log-list {
+  margin: 0 0 14px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  display: grid;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* ==================== FOOTER & TOAST ==================== */
+.footer {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  padding: 20px 0;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.footer-inner {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.footer a {
+  color: var(--accent-ink);
+  text-decoration: none;
+  font-weight: 600;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 60;
+  max-width: calc(100vw - 32px);
+  background: var(--surface-ink);
+  color: #faf9f6;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border: 1px solid rgba(250, 249, 246, 0.12);
+  box-shadow: var(--shadow-lift);
+  animation: toastIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ==================== NORDFLOW MOTION CHOREOGRAPHY ==================== */
+@keyframes viewEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes panelSwap {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes livePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(17, 94, 59, 0.32); }
+  50% { box-shadow: 0 0 0 5px rgba(17, 94, 59, 0); }
+}
+
+.view:not([hidden]) {
+  animation: viewEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.table-card:not([hidden]),
+.kanban-grid:not([hidden]),
+.crm-auth-card:not([hidden]),
+.form-success:not([hidden]),
+.form-error:not([hidden]) {
+  animation: panelSwap 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.status-pill.live .dot {
+  animation: livePulse 2.6s ease-in-out infinite;
+}
+
+.btn svg {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-primary:hover svg,
+.btn-secondary:hover svg {
+  transform: translateX(2px);
+}
+
+.kpi-card {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, box-shadow 200ms ease;
+  animation: panelSwap 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kpi-card:nth-child(2) { animation-delay: 35ms; }
+.kpi-card:nth-child(3) { animation-delay: 70ms; }
+.kpi-card:nth-child(4) { animation-delay: 105ms; }
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow);
+}
+
+/* ==================== RESPONSIVE & TOUCH ERGONOMICS ==================== */
+@media (pointer: fine) {
+  .btn, input, select { min-height: 37px; }
+  .tab-btn { min-height: 36px; }
+  .pill { min-height: 34px; }
+  .toggle-btn { min-height: 31px; }
+  .budget-edit, .note-input, .status-select, .btn-del { min-height: 34px; }
+}
+
+@media (pointer: coarse), (max-width: 900px) {
+  .btn, .tab-btn, .pill, .toggle-btn, .link-btn,
+  input, select, .budget-edit, .note-input, .status-select, .btn-del,
+  .brand, .footer a {
+    min-height: 44px;
+  }
+  .hero-grid, .lead-grid, .cards-3 { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .form-two { grid-template-columns: 1fr; }
+  .preview-metrics { grid-template-columns: 1fr; }
+  .preview-stat + .preview-stat {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 520px) {
+  .container { padding: 0 16px; }
+  .kpi-grid { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+<style>body,button,input,textarea,select{font-family:'Segoe UI',Arial,sans-serif}#demobar{display:flex;align-items:center;justify-content:center;gap:8px 24px;flex-wrap:wrap;padding:6px 12px;background:#073d3e;color:white;font:14px/1.4 'Segoe UI',sans-serif;text-align:center}#demobar a{display:inline-flex;align-items:center;min-height:44px;color:#caf5ca;text-decoration:underline;font-weight:bold}body{margin:0}</style></head>
+<body><div id="demobar"><a href="./index.html">← Все проекты</a><span>Демо в браузере · Тестовые заявки хранятся во вкладке · Используйте вымышленные данные</span></div>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand" id="brandLink">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5.5 18.5V5.5L18.5 18.5V5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">NordFlow</span>
+      </a>
+
+      <nav class="mode-tabs" role="tablist" aria-label="Режим интерфейса">
+        <button class="tab-btn active" id="tabLanding" role="tab" aria-selected="true" aria-controls="viewLanding" type="button">
+          Витрина
+        </button>
+        <button class="tab-btn" id="tabCrm" role="tab" aria-selected="false" aria-controls="viewCrm" type="button">
+          CRM-панель <span class="tab-badge" id="newLeadsBadge">…</span>
+        </button>
+      </nav>
+
+      <div class="status-pill" id="apiModePill" title="Режим подключения к бэкенду">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="apiModeText">Проверка API…</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ==================== VIEW 1: LANDING ==================== -->
+    <section id="viewLanding" class="view active" role="tabpanel" aria-labelledby="tabLanding">
+      <section class="hero">
+        <div class="hero-bg" aria-hidden="true"></div>
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">NordFlow Studio · Веб-продукты и Автоматизация</p>
+            <h1>Запускаем сайты, мини-CRM и ботов для малого бизнеса за 5–10 дней</h1>
+            <p class="lead">
+              Без раздутых смет и месяцев согласований: проектируем рабочий продукт под ваше ТЗ,
+              объединяем приём заявок, базу данных и аналитику в одном окне.
+            </p>
+            <div class="hero-actions">
+              <a href="#lead-form" class="btn btn-primary">Оставить заявку</a>
+              <button class="btn btn-secondary" id="openCrmFromHero" type="button">
+                <span>Открыть мини-CRM</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
+                </svg>
+              </button>
+            </div>
+            <ul class="trust-row">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+                <span>Фиксируем срок и бюджет до старта</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+                <span>Отдаём исходники и доступ к базе</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+                <span>Демонстрационная форма</span>
+              </li>
+            </ul>
+          </div>
+
+          <aside class="hero-preview" aria-label="Превью живой CRM NordFlow">
+            <div class="preview-window">
+              <div class="preview-chrome">
+                <div class="window-dots" aria-hidden="true">
+                  <span></span><span></span><span></span>
+                </div>
+                <span class="window-path">Пример / CRM</span>
+                <span class="chip chip-accent">Демо</span>
+              </div>
+
+              <div class="preview-metrics">
+                <div class="preview-stat">
+                  <span class="metric-lbl">Заявок в базе</span>
+                  <span class="metric-val" id="heroTotalLeads">…</span>
+                </div>
+                <div class="preview-stat">
+                  <span class="metric-lbl">Отклик API</span>
+                  <span class="metric-val">&lt; 10 мс</span>
+                </div>
+                <div class="preview-stat">
+                  <span class="metric-lbl">Экспорт</span>
+                  <span class="metric-val">CSV · UTF-8</span>
+                </div>
+              </div>
+
+              <div class="preview-feed" aria-hidden="true">
+                <div class="preview-feed-head">
+                  <span>Последние лиды</span>
+                  <span>Статус</span>
+                </div>
+                <div class="preview-row">
+                  <div class="preview-row-main">
+                    <strong>Автосервис</strong>
+                    <span>Лендинг + Мини-CRM · 85 000 ₽</span>
+                  </div>
+                  <span class="chip chip-accent">Новая</span>
+                </div>
+                <div class="preview-row">
+                  <div class="preview-row-main">
+                    <strong>Агентство событий</strong>
+                    <span>Telegram-бот · 70 000 ₽</span>
+                  </div>
+                  <span class="chip chip-amber">В работе</span>
+                </div>
+                <div class="preview-row">
+                  <div class="preview-row-main">
+                    <strong>Студия</strong>
+                    <span>Лендинг + Мини-CRM · 95 000 ₽</span>
+                  </div>
+                  <span class="chip chip-green">Сделка</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="services">
+        <div class="container">
+          <div class="section-head">
+            <span class="section-kicker">Форматы работы</span>
+            <h2>Что собираем под ключ</h2>
+            <p>Выверенные производственные модули без лишних созвонов и скрытых доплат</p>
+          </div>
+          <div class="cards-3">
+            <article class="service-card">
+              <div class="service-top">
+                <span class="chip chip-accent">7–10 дней</span>
+                <span class="service-num">01</span>
+              </div>
+              <h3>Лендинг + Мини-CRM под ключ</h3>
+              <p>Редакционный сайт, форма с серверной валидацией, защищённая CRM (таблица + канбан с перетаскиванием), фильтры и CSV-выгрузка.</p>
+              <div class="price-line">от 65 000 ₽</div>
+            </article>
+            <article class="service-card featured">
+              <div class="service-top">
+                <span class="chip chip-featured">Хит · 10–14 дней</span>
+                <span class="service-num">02</span>
+              </div>
+              <h3>AI Telegram-бот для заявок</h3>
+              <p>Интеллектуальный парсинг свободного текста клиента, карточка менеджеру с кнопками, защита от дублей и прямая интеграция с CRM.</p>
+              <div class="price-line">от 80 000 ₽</div>
+            </article>
+            <article class="service-card">
+              <div class="service-top">
+                <span class="chip chip-amber">2–3 недели</span>
+                <span class="service-num">03</span>
+              </div>
+              <h3>AI RAG-ассистент по базе знаний</h3>
+              <p>Индексация PDF/MD/TXT, гибридный поиск с кликабельными цитатами, защита от галлюцинаций, встраиваемый виджет и эскалация в CRM.</p>
+              <div class="price-line">от 120 000 ₽</div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="lead-section" id="lead-form">
+        <div class="container lead-grid">
+          <div class="lead-info">
+            <span class="section-kicker">Интерактивный бриф</span>
+            <h2>Протестируйте заявку прямо сейчас</h2>
+            <p>
+              Заполните форму — запись мгновенно попадёт в CRM-панель на соседней вкладке.
+              Все поля проверяются на стороне сервера и защищены от инъекций.
+            </p>
+            <div class="hint-box" id="landingDemoHint">
+              <strong>Как проверить воронку:</strong> отправьте тестовую заявку и откройте вкладку
+              <em>CRM-панель</em> <span id="hintPinText">(PIN доступа: <code>1234</code>)</span>.
+            </div>
+          </div>
+
+          <form class="lead-form" id="leadForm" novalidate>
+            <div class="form-row">
+              <label for="fName">Ваше имя *</label>
+              <input id="fName" name="name" type="text" placeholder="Например, Анна Смирнова" required minlength="2" maxlength="80" />
+            </div>
+
+            <div class="form-row">
+              <label for="fContact">Telegram или телефон *</label>
+              <input id="fContact" name="contact" type="text" placeholder="test@example.com или +7 000 000-00-00" required minlength="3" maxlength="80" />
+            </div>
+
+            <div class="form-two">
+              <div class="form-row">
+                <label for="fService">Формат задачи</label>
+                <select id="fService" name="service">
+                  <option value="Лендинг + Мини-CRM">Лендинг + Мини-CRM</option>
+                  <option value="Telegram-бот + Таблицы">Telegram-бот + Таблицы</option>
+                  <option value="Внутренняя админка">Внутренняя админка</option>
+                  <option value="AI-автоматизация">AI-автоматизация</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="fBudget">Ориентир бюджета (₽)</label>
+                <select id="fBudget" name="budget">
+                  <option value="50000">до 60 000 ₽</option>
+                  <option value="80000" selected>60 000 – 100 000 ₽</option>
+                  <option value="120000">100 000 – 150 000 ₽</option>
+                  <option value="200000">от 150 000 ₽</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label for="fBrief">Краткое ТЗ *</label>
+              <textarea id="fBrief" name="brief" rows="3" placeholder="Опишите, что нужно собрать и какой результат ожидаете" required minlength="5" maxlength="1000"></textarea>
+            </div>
+
+            <div class="form-error" id="formError" role="alert" hidden></div>
+
+            <button class="btn btn-primary btn-full" id="submitLeadBtn" type="submit">
+              Отправить заявку в CRM
+            </button>
+
+            <div class="form-success" id="formSuccess" hidden>
+              <span class="success-copy">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>
+                </svg>
+                <span>Заявка сохранена в CRM</span>
+              </span>
+              <button type="button" class="link-btn" id="jumpToNewLeadBtn">
+                <span>Открыть в CRM</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
+                </svg>
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== VIEW 2: CRM PANEL ==================== -->
+    <section id="viewCrm" class="view" role="tabpanel" aria-labelledby="tabCrm" hidden>
+      <div class="container crm-wrap">
+        <div class="crm-auth-card" id="crmAuthGate">
+          <div class="auth-badge">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+            </svg>
+            <span>Защищённый контур</span>
+          </div>
+          <h2>Вход в CRM-панель менеджера</h2>
+          <p>Для защиты клиентских данных доступ к заявкам закрыт PIN-кодом (заголовок <code>X-Admin-Pin</code>).</p>
+          <form id="pinForm" class="pin-form">
+            <label for="pinInput" class="sr-only">PIN-код</label>
+            <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="Введите PIN-код" maxlength="20" required />
+            <button type="submit" class="btn btn-primary" id="pinSubmitBtn">Войти</button>
+            <button type="button" class="btn btn-secondary" id="quickPinBtn">Демо-вход (1234)</button>
+          </form>
+          <div class="form-error" id="pinError" role="alert" hidden></div>
+        </div>
+
+        <div id="crmDashboard" hidden>
+          <div class="crm-header">
+            <div>
+              <h2>CRM-панель заявок</h2>
+              <p class="muted">Управление воронкой, бюджетами, заметками и экспорт отчёта</p>
+            </div>
+            <div class="crm-actions">
+              <div class="view-toggle" role="group" aria-label="Вид отображения">
+                <button type="button" class="toggle-btn active" id="viewTableBtn" aria-pressed="true">Таблица</button>
+                <button type="button" class="toggle-btn" id="viewKanbanBtn" aria-pressed="false">Канбан</button>
+              </div>
+              <button type="button" class="btn btn-secondary" id="refreshCrmBtn" title="Обновить заявки из базы">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>
+                </svg>
+                <span>Обновить</span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="exportCsvBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/>
+                </svg>
+                <span>Скачать CSV</span>
+              </button>
+              <button type="button" class="btn btn-ghost" id="lockCrmBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                </svg>
+                <span>Выйти</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Всего заявок</span>
+              <strong class="kpi-value" id="kpiTotal">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Новые (требуют разбора)</span>
+              <strong class="kpi-value accent-teal" id="kpiNew">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">В работе / Созвон</span>
+              <strong class="kpi-value accent-amber" id="kpiActive">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Сделки (сумма)</span>
+              <strong class="kpi-value accent-green" id="kpiWonSum">0 ₽</strong>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="search-box">
+              <label for="crmSearch" class="sr-only">Поиск по заявкам</label>
+              <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+              </svg>
+              <input id="crmSearch" type="search" maxlength="100" placeholder="Поиск по имени, @контакту или задаче…" />
+            </div>
+            <div class="filter-pills" id="statusFilters" role="group" aria-label="Фильтр по статусу">
+              <button type="button" class="pill active" data-status="Все" aria-pressed="true">Все</button>
+              <button type="button" class="pill" data-status="Новая" aria-pressed="false">Новая</button>
+              <button type="button" class="pill" data-status="В работе" aria-pressed="false">В работе</button>
+              <button type="button" class="pill" data-status="Созвон" aria-pressed="false">Созвон</button>
+              <button type="button" class="pill" data-status="Сделка" aria-pressed="false">Сделка</button>
+              <button type="button" class="pill" data-status="Отказ" aria-pressed="false">Отказ</button>
+            </div>
+          </div>
+
+          <div class="table-card" id="crmTableWrap">
+            <div class="table-scroll">
+              <table class="leads-table">
+                <thead>
+                  <tr>
+                    <th>ID и дата</th>
+                    <th>Клиент и контакт</th>
+                    <th>Услуга и бюджет</th>
+                    <th>ТЗ и заметка менеджера</th>
+                    <th>Статус</th>
+                    <th>Действия</th>
+                  </tr>
+                </thead>
+                <tbody id="leadsTableBody"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="emptyState" hidden>
+              По текущему фильтру заявок нет.
+            </div>
+          </div>
+
+          <div class="kanban-grid" id="crmKanbanWrap" hidden></div>
+
+          <details class="api-log-box">
+            <summary>
+              <span class="api-log-title">
+                <span>Инспектор API</span>
+                <span class="api-log-mono">HTTP · JSON</span>
+              </span>
+              <span class="api-log-count" id="apiLogCount">0</span>
+            </summary>
+            <ul id="apiLogList" class="api-log-list"></ul>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>NordFlow Studio · Веб-сервисы, мини-CRM и AI-интеграции</span>
+      <a href="#top" id="footerTopLink">
+        <span>Наверх</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>
+        </svg>
+      </a>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script>/* NordFlow Mini-CRM Frontend: Live FastAPI + SQLite or GitHub Pages Demo Mode */
+
+const STATUSES = ["Новая", "В работе", "Созвон", "Сделка", "Отказ"];
+const LS_KEY = "nordflow_demo_leads_v1";
+
+const SEED_LEADS = [
+  {
+    id: 1,
+    name: "Автосервис",
+    contact: "auto@example.com",
+    service: "Лендинг + Мини-CRM",
+    budget: 85000,
+    brief: "Нужен сайт для автосервиса с записью и учётом заявок для 2 мастеров.",
+    status: "Новая",
+    note: "Перезвонить завтра до 12:00 МСК",
+    created_at: "2026-12-01T09:15:00Z",
+  },
+  {
+    id: 2,
+    name: "Агентство событий",
+    contact: "event@example.com",
+    service: "Telegram-бот + Таблицы",
+    budget: 70000,
+    brief: "Бот для приёма заявок на мероприятия и автовыгрузки в Google Таблицы.",
+    status: "В работе",
+    note: "Согласовали структуру кнопок",
+    created_at: "2026-12-01T14:30:00Z",
+  },
+  {
+    id: 3,
+    name: "Поставщик",
+    contact: "+7 000 000-00-00",
+    service: "Внутренняя админка",
+    budget: 110000,
+    brief: "Личный кабинет поставщика: статусы заказов, фильтры, экспорт CSV.",
+    status: "Созвон",
+    note: "Демо прототипа в четверг в 16:00",
+    created_at: "2026-12-02T07:45:00Z",
+  },
+  {
+    id: 4,
+    name: "Студия",
+    contact: "studio@example.com",
+    service: "Лендинг + Мини-CRM",
+    budget: 95000,
+    brief: "Запуск студии дизайна: портфолио, форма брифа и уведомления в Telegram.",
+    status: "Сделка",
+    note: "Предоплата 50% получена, старт этапа 1",
+    created_at: "2026-11-30T11:20:00Z",
+  },
+];
+
+const state = {
+  mode: "checking", // "live" | "demo"
+  demoPinHint: true,
+  pin: "",
+  leads: [],
+  filterStatus: "Все",
+  search: "",
+  crmView: "table",
+  highlightId: null,
+  logs: [],
+  searchController: null,
+};
+
+const el = (id) => document.getElementById(id);
+
+function formatRub(num) {
+  return new Intl.NumberFormat("ru-RU").format(Number(num) || 0) + " ₽";
+}
+
+function formatDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "2-digit" });
+}
+
+function addLog(method, endpoint, statusCode, note) {
+  const time = new Date().toLocaleTimeString("ru-RU", { hour12: false });
+  state.logs.unshift(`[${time}] ${method} ${endpoint} -> ${statusCode} (${note})`);
+  if (state.logs.length > 14) state.logs.pop();
+  const countEl = el("apiLogCount");
+  if (countEl) countEl.textContent = String(state.logs.length);
+  const list = el("apiLogList");
+  if (!list) return;
+  list.replaceChildren();
+  for (const entry of state.logs) {
+    const li = document.createElement("li");
+    li.textContent = entry;
+    list.appendChild(li);
+  }
+}
+
+function showToast(msg) {
+  const t = el("toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => {
+    t.hidden = true;
+  }, 2600);
+}
+
+/* ==================== STORAGE ADAPTER ==================== */
+
+function demoRead() {
+  try {
+    const raw = sessionStorage.getItem(LS_KEY);
+    if (!raw) {
+      sessionStorage.setItem(LS_KEY, JSON.stringify(SEED_LEADS));
+      return [...SEED_LEADS];
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [...SEED_LEADS];
+  } catch {
+    return [...SEED_LEADS];
+  }
+}
+
+function demoWrite(rows) {
+  try {
+    sessionStorage.setItem(LS_KEY, JSON.stringify(rows));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function applyPinHintVisibility() {
+  const showHint = state.mode === "demo" || state.demoPinHint;
+  el("quickPinBtn").hidden = !showHint;
+  el("hintPinText").hidden = !showHint;
+}
+
+async function detectBackend() {
+  const pill = el("apiModePill");
+  const text = el("apiModeText");
+
+  if (true) {
+    state.mode = "demo";
+    state.demoPinHint = true;
+    pill.classList.add("demo");
+    text.textContent = "Demo Mode · Browser DB";
+    applyPinHintVisibility();
+    addLog("INIT", "sessionStorage", 200, "Локальный статический режим");
+    return;
+  }
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 1400);
+  try {
+    const res = await fetch("/api/health", { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (res.ok) {
+      const info = await res.json();
+      state.mode = "live";
+      state.demoPinHint = Boolean(info.demo_pin_hint);
+      pill.classList.add("live");
+      text.textContent = "Live API · FastAPI + SQLite";
+      applyPinHintVisibility();
+      addLog("GET", "/api/health", 200, "FastAPI + SQLite активны");
+      return;
+    }
+  } catch {
+    clearTimeout(timer);
+  }
+
+  state.mode = "demo";
+  state.demoPinHint = true;
+  pill.classList.add("demo");
+  text.textContent = "Demo Mode · Browser DB";
+  applyPinHintVisibility();
+  addLog("INIT", "sessionStorage", 200, "Статический режим (GitHub Pages)");
+}
+
+async function refreshPublicCounters() {
+  if (state.mode === "live") {
+    try {
+      const res = await fetch("/api/stats");
+      if (res.ok) {
+        const stats = await res.json();
+        el("newLeadsBadge").textContent = String(stats.new);
+        el("heroTotalLeads").textContent = String(stats.total);
+      }
+    } catch {
+      // keep previous counters
+    }
+    return;
+  }
+  const rows = demoRead();
+  el("newLeadsBadge").textContent = String(rows.filter((r) => r.status === "Новая").length);
+  el("heroTotalLeads").textContent = String(rows.length);
+}
+
+async function extractApiError(res, fallback) {
+  const data = await res.json().catch(() => null);
+  if (!data || data.detail === undefined || data.detail === null) return fallback;
+  if (typeof data.detail === "string") return data.detail;
+  if (Array.isArray(data.detail)) {
+    const msgs = data.detail
+      .map((item) => (item && typeof item.msg === "string" ? item.msg : ""))
+      .filter(Boolean);
+    if (msgs.length > 0) return msgs.join("; ");
+  }
+  return fallback;
+}
+
+function getAiSourceLabel(item) {
+  if (typeof item.brief !== "string") return "";
+  if (item.brief.startsWith("[AI TG Bot")) return "AI TG Bot";
+  if (item.brief.startsWith("[AI RAG")) return "AI RAG";
+  return "";
+}
+
+function isAiBotLead(item) {
+  return Boolean(getAiSourceLabel(item));
+}
+
+function createTrashIcon() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.75");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+
+  const paths = [
+    "M3 6h18",
+    "M8 6V4h8v2",
+    "M6 6l1 14h10l1-14",
+    "M10 11v6",
+    "M14 11v6",
+  ];
+  for (const d of paths) {
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("d", d);
+    svg.appendChild(p);
+  }
+  return svg;
+}
+
+async function apiCreateLead(payload) {
+  if (state.mode === "live") {
+    const res = await fetch("/api/leads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const msg = await extractApiError(res, "Ошибка валидации на сервере");
+      addLog("POST", "/api/leads", res.status, msg);
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    addLog("POST", "/api/leads", res.status, `Лид #${data.id}, tg=${data.tg_notify || "ok"}`);
+    return data;
+  }
+
+  const rows = demoRead();
+  const nextId = rows.reduce((m, r) => Math.max(m, r.id), 0) + 1;
+  const created = {
+    id: nextId,
+    ...payload,
+    status: "Новая",
+    note: "",
+    created_at: new Date().toISOString(),
+  };
+  rows.unshift(created);
+  demoWrite(rows);
+  addLog("POST", "/api/leads (demo)", 201, `Создан лид #${created.id}`);
+  return created;
+}
+
+function buildFilterQuery() {
+  const params = new URLSearchParams();
+  if (state.filterStatus !== "Все") params.set("status", state.filterStatus);
+  if (state.search.trim()) params.set("q", state.search.trim());
+  return params.toString() ? `?${params.toString()}` : "";
+}
+
+async function apiFetchLeads() {
+  if (state.mode === "live") {
+    if (state.searchController) state.searchController.abort();
+    state.searchController = new AbortController();
+
+    const qs = buildFilterQuery();
+    const res = await fetch(`/api/leads${qs}`, {
+      headers: { "X-Admin-Pin": state.pin },
+      signal: state.searchController.signal,
+    });
+    if (res.status === 401 || res.status === 429) {
+      const errData = await res.json().catch(() => ({}));
+      addLog("GET", "/api/leads", res.status, errData.detail || "Ошибка доступа");
+      const err = new Error(errData.detail || "Ошибка доступа");
+      err.isAuthError = true;
+      throw err;
+    }
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      addLog("GET", "/api/leads", res.status, errData.detail || "Ошибка загрузки");
+      throw new Error(errData.detail || "Не удалось загрузить заявки");
+    }
+    const data = await res.json();
+    addLog("GET", `/api/leads${qs}`, 200, `Загружено ${data.length} шт.`);
+    return data;
+  }
+
+  if (state.pin !== "1234") {
+    addLog("GET", "/api/leads (demo)", 401, "Неверный PIN");
+    const err = new Error("Неверный PIN-код (в демо-режиме: 1234)");
+    err.isAuthError = true;
+    throw err;
+  }
+  const q = state.search.trim().toLowerCase();
+  const filtered = demoRead()
+    .sort((a, b) => b.id - a.id)
+    .filter((item) => state.filterStatus === "Все" || item.status === state.filterStatus)
+    .filter((item) => {
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.contact.toLowerCase().includes(q) ||
+        item.brief.toLowerCase().includes(q) ||
+        item.service.toLowerCase().includes(q)
+      );
+    });
+  addLog("GET", "/api/leads (demo)", 200, `Загружено ${filtered.length} шт.`);
+  return filtered;
+}
+
+async function apiUpdateLead(id, patch) {
+  if (typeof patch.note === "string" && patch.note.length > 500) {
+    throw new Error("Заметка не должна превышать 500 символов");
+  }
+  if (state.mode === "live") {
+    const res = await fetch(`/api/leads/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "X-Admin-Pin": state.pin },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      const msg = await extractApiError(res, "Не удалось обновить заявку");
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    addLog("PATCH", `/api/leads/${id}`, 200, `Обновлено (${data.status})`);
+    return data;
+  }
+
+  const rows = demoRead();
+  const idx = rows.findIndex((r) => r.id === id);
+  if (idx === -1) throw new Error("Заявка не найдена");
+  const cleanPatch = { ...patch };
+  if (typeof cleanPatch.note === "string") cleanPatch.note = cleanPatch.note.trim();
+  rows[idx] = { ...rows[idx], ...cleanPatch };
+  demoWrite(rows);
+  addLog("PATCH", `/api/leads/${id} (demo)`, 200, `Обновлено (${rows[idx].status})`);
+  return rows[idx];
+}
+
+async function apiDeleteLead(id) {
+  if (state.mode === "live") {
+    const res = await fetch(`/api/leads/${id}`, {
+      method: "DELETE",
+      headers: { "X-Admin-Pin": state.pin },
+    });
+    if (!res.ok) throw new Error("Ошибка удаления заявки");
+    addLog("DELETE", `/api/leads/${id}`, 204, "Удалено");
+    return;
+  }
+  const rows = demoRead().filter((r) => r.id !== id);
+  demoWrite(rows);
+  addLog("DELETE", `/api/leads/${id} (demo)`, 204, "Удалено");
+}
+
+function safeCsvCell(v) {
+  const s = String(v ?? "");
+  const stripped = s.replace(/^ +/, "");
+  const isFormula = /^[=+\-@\t\r\n]/.test(s) || /^[=+\-@]/.test(stripped);
+  const safe = isFormula ? "'" + s : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+async function exportCsv() {
+  try {
+    if (state.mode === "live") {
+      const qs = buildFilterQuery();
+      const res = await fetch(`/api/leads/export${qs}`, {
+        headers: { "X-Admin-Pin": state.pin },
+      });
+      if (!res.ok) throw new Error("Ошибка экспорта CSV");
+      const blob = await res.blob();
+      triggerDownload(blob, "nordflow-leads.csv");
+      addLog("GET", `/api/leads/export${qs}`, 200, "CSV выгружен");
+      return;
+    }
+
+    const header = ["ID", "Имя", "Контакт", "Услуга", "Бюджет (RUB)", "Задача", "Статус", "Заметка", "Создано"];
+    const lines = [header.map(safeCsvCell).join(";")];
+    for (const r of state.leads) {
+      lines.push([r.id, r.name, r.contact, r.service, r.budget, r.brief, r.status, r.note, r.created_at].map(safeCsvCell).join(";"));
+    }
+    const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    triggerDownload(blob, "nordflow-leads.csv");
+    addLog("EXPORT", "CSV (demo)", 200, `Выгружено ${state.leads.length} строк`);
+  } catch (err) {
+    showToast(err.message || "Не удалось скачать CSV");
+  }
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ==================== UI RENDERING (XSS-SAFE) ==================== */
+
+function switchView(target) {
+  const isCrm = target === "crm";
+  el("viewLanding").hidden = isCrm;
+  el("viewCrm").hidden = !isCrm;
+  el("tabLanding").classList.toggle("active", !isCrm);
+  el("tabCrm").classList.toggle("active", isCrm);
+  el("tabLanding").setAttribute("aria-selected", String(!isCrm));
+  el("tabCrm").setAttribute("aria-selected", String(isCrm));
+  if (isCrm && state.pin) loadAndRenderCrm();
+}
+
+function updateStats(allRows) {
+  const newCount = allRows.filter((r) => r.status === "Новая").length;
+  const activeCount = allRows.filter((r) => r.status === "В работе" || r.status === "Созвон").length;
+  const wonSum = allRows.filter((r) => r.status === "Сделка").reduce((s, r) => s + (Number(r.budget) || 0), 0);
+
+  el("newLeadsBadge").textContent = String(newCount);
+  el("heroTotalLeads").textContent = String(allRows.length);
+  el("kpiTotal").textContent = String(allRows.length);
+  el("kpiNew").textContent = String(newCount);
+  el("kpiActive").textContent = String(activeCount);
+  el("kpiWonSum").textContent = formatRub(wonSum);
+}
+
+function createStatusSelect(item) {
+  const sel = document.createElement("select");
+  sel.className = "status-select";
+  sel.setAttribute("aria-label", `Статус заявки #${item.id}`);
+  for (const st of STATUSES) {
+    const opt = document.createElement("option");
+    opt.value = st;
+    opt.textContent = st;
+    if (st === item.status) opt.selected = true;
+    sel.appendChild(opt);
+  }
+  sel.addEventListener("change", async () => {
+    const prev = item.status;
+    try {
+      await apiUpdateLead(item.id, { status: sel.value });
+      showToast(`Статус заявки #${item.id}: ${sel.value}`);
+      await loadAndRenderCrm();
+    } catch (err) {
+      sel.value = prev;
+      showToast(err.message || "Ошибка обновления статуса");
+    }
+  });
+  return sel;
+}
+
+function createDeleteButton(item) {
+  const delBtn = document.createElement("button");
+  delBtn.type = "button";
+  delBtn.className = "btn-del";
+  delBtn.setAttribute("aria-label", `Удалить заявку #${item.id}`);
+
+  const label = document.createElement("span");
+  label.textContent = "Удалить";
+  delBtn.append(createTrashIcon(), label);
+
+  let armed = false;
+  let resetTimer = null;
+
+  delBtn.addEventListener("click", async () => {
+    if (!armed) {
+      armed = true;
+      delBtn.classList.add("confirming");
+      label.textContent = "Точно?";
+      resetTimer = setTimeout(() => {
+        armed = false;
+        delBtn.classList.remove("confirming");
+        label.textContent = "Удалить";
+      }, 3000);
+      return;
+    }
+    clearTimeout(resetTimer);
+    try {
+      await apiDeleteLead(item.id);
+      showToast(`Заявка #${item.id} удалена`);
+      await loadAndRenderCrm();
+    } catch (err) {
+      armed = false;
+      delBtn.classList.remove("confirming");
+      label.textContent = "Удалить";
+      showToast(err.message || "Ошибка удаления");
+    }
+  });
+  return delBtn;
+}
+
+function renderTable(rows) {
+  const tbody = el("leadsTableBody");
+  tbody.replaceChildren();
+  el("emptyState").hidden = rows.length > 0;
+
+  for (const item of rows) {
+    const tr = document.createElement("tr");
+    if (state.highlightId === item.id) tr.classList.add("highlight-row");
+
+    const tdId = document.createElement("td");
+    const idStrong = document.createElement("span");
+    idStrong.className = "cell-title";
+    idStrong.textContent = `#${item.id}`;
+    const dateSub = document.createElement("span");
+    dateSub.className = "cell-sub";
+    dateSub.textContent = formatDate(item.created_at);
+    tdId.append(idStrong, dateSub);
+    const sourceLabel = getAiSourceLabel(item);
+    if (sourceLabel) {
+      const botChip = document.createElement("span");
+      botChip.className = "chip chip-bot";
+      botChip.textContent = sourceLabel;
+      tdId.appendChild(botChip);
+    }
+    tr.appendChild(tdId);
+
+    const tdClient = document.createElement("td");
+    const nameEl = document.createElement("span");
+    nameEl.className = "cell-title";
+    nameEl.textContent = item.name;
+    const contactEl = document.createElement("span");
+    contactEl.className = "cell-sub";
+    contactEl.textContent = item.contact;
+    tdClient.append(nameEl, contactEl);
+    tr.appendChild(tdClient);
+
+    const tdService = document.createElement("td");
+    const srvEl = document.createElement("span");
+    srvEl.className = "cell-title";
+    srvEl.textContent = item.service;
+    const budInput = document.createElement("input");
+    budInput.className = "budget-edit";
+    budInput.type = "number";
+    budInput.min = "0";
+    budInput.max = "50000000";
+    budInput.step = "1000";
+    budInput.value = String(item.budget ?? 0);
+    budInput.setAttribute("aria-label", `Бюджет заявки #${item.id} в рублях`);
+    budInput.addEventListener("change", async () => {
+      const nextBudget = Math.max(0, Math.min(50000000, Number(budInput.value) || 0));
+      try {
+        await apiUpdateLead(item.id, { budget: nextBudget });
+        showToast(`Бюджет #${item.id}: ${formatRub(nextBudget)}`);
+        await loadAndRenderCrm();
+      } catch (err) {
+        budInput.value = String(item.budget ?? 0);
+        showToast(err.message || "Ошибка обновления бюджета");
+      }
+    });
+    tdService.append(srvEl, budInput);
+    tr.appendChild(tdService);
+
+    const tdBrief = document.createElement("td");
+    const briefEl = document.createElement("div");
+    briefEl.textContent = item.brief;
+    const noteInput = document.createElement("input");
+    noteInput.className = "note-input";
+    noteInput.type = "text";
+    noteInput.maxLength = 500;
+    noteInput.placeholder = "Заметка менеджера…";
+    noteInput.value = item.note || "";
+    noteInput.setAttribute("aria-label", `Заметка для заявки #${item.id}`);
+    noteInput.addEventListener("change", async () => {
+      try {
+        const updated = await apiUpdateLead(item.id, { note: noteInput.value });
+        item.note = updated.note;
+        noteInput.value = updated.note || "";
+        showToast(`Заметка для #${item.id} сохранена`);
+      } catch (err) {
+        noteInput.value = item.note || "";
+        showToast(err.message || "Ошибка сохранения заметки");
+      }
+    });
+    tdBrief.append(briefEl, noteInput);
+    tr.appendChild(tdBrief);
+
+    const tdStatus = document.createElement("td");
+    tdStatus.appendChild(createStatusSelect(item));
+    tr.appendChild(tdStatus);
+
+    const tdAct = document.createElement("td");
+    tdAct.appendChild(createDeleteButton(item));
+    tr.appendChild(tdAct);
+
+    tbody.appendChild(tr);
+  }
+}
+
+const STAGE_DOT_CLASS = {
+  "Новая": "stage-new",
+  "В работе": "stage-progress",
+  "Созвон": "stage-call",
+  "Сделка": "stage-won",
+  "Отказ": "stage-lost",
+};
+
+function renderKanban(rows) {
+  const wrap = el("crmKanbanWrap");
+  wrap.replaceChildren();
+
+  for (const st of STATUSES) {
+    const col = document.createElement("div");
+    col.className = "kanban-col";
+    col.dataset.status = st;
+    const items = rows.filter((r) => r.status === st);
+    const colSum = items.reduce((s, r) => s + (Number(r.budget) || 0), 0);
+
+    col.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      col.classList.add("drag-over");
+    });
+
+    col.addEventListener("dragleave", (e) => {
+      if (!col.contains(e.relatedTarget)) {
+        col.classList.remove("drag-over");
+      }
+    });
+
+    col.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      col.classList.remove("drag-over");
+      const rawId = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
+      const leadId = Number(rawId);
+      if (!leadId) return;
+      const lead = state.leads.find((r) => r.id === leadId);
+      if (!lead || lead.status === st) return;
+      try {
+        await apiUpdateLead(leadId, { status: st });
+        showToast(`Статус заявки #${leadId}: ${st}`);
+        await loadAndRenderCrm();
+      } catch (err) {
+        showToast(err.message || "Ошибка переноса заявки");
+      }
+    });
+
+    const head = document.createElement("div");
+    head.className = "kanban-col-head";
+
+    const titleRow = document.createElement("div");
+    titleRow.className = "kanban-col-title-row";
+
+    const title = document.createElement("span");
+    title.className = "kanban-col-title";
+    const dot = document.createElement("span");
+    dot.className = `stage-dot ${STAGE_DOT_CLASS[st] || "stage-new"}`;
+    dot.setAttribute("aria-hidden", "true");
+    const titleText = document.createElement("span");
+    titleText.textContent = st;
+    title.append(dot, titleText);
+
+    const cnt = document.createElement("span");
+    cnt.className = "chip chip-accent";
+    cnt.textContent = String(items.length);
+    titleRow.append(title, cnt);
+
+    const sumEl = document.createElement("span");
+    sumEl.className = "kanban-col-sum";
+    sumEl.textContent = formatRub(colSum);
+
+    head.append(titleRow, sumEl);
+    col.appendChild(head);
+
+    for (const item of items) {
+      const card = document.createElement("div");
+      card.className = "kanban-card";
+      card.draggable = true;
+      card.dataset.leadId = String(item.id);
+
+      card.addEventListener("dragstart", (e) => {
+        card.classList.add("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", String(item.id));
+        }
+      });
+
+      card.addEventListener("dragend", () => {
+        card.classList.remove("is-dragging");
+        for (const c of wrap.querySelectorAll(".kanban-col.drag-over")) {
+          c.classList.remove("drag-over");
+        }
+      });
+
+      const nm = document.createElement("strong");
+      nm.className = "kanban-card-title";
+      nm.textContent = `#${item.id} ${item.name} · ${formatDate(item.created_at)}`;
+      const srv = document.createElement("span");
+      srv.className = "cell-sub";
+      srv.textContent = `${item.service} · ${formatRub(item.budget)}`;
+      const ct = document.createElement("span");
+      ct.className = "cell-sub";
+      ct.textContent = item.contact;
+      const br = document.createElement("div");
+      br.textContent = item.brief;
+
+      const actions = document.createElement("div");
+      actions.className = "kanban-actions";
+      actions.append(createStatusSelect(item), createDeleteButton(item));
+
+      card.append(nm, srv, ct, br);
+      const sourceLabel = getAiSourceLabel(item);
+      if (sourceLabel) {
+        const botChip = document.createElement("span");
+        botChip.className = "chip chip-bot";
+        botChip.textContent = sourceLabel;
+        card.appendChild(botChip);
+      }
+      if (item.note) {
+        const nt = document.createElement("span");
+        nt.className = "cell-sub";
+        nt.textContent = `Заметка: ${item.note}`;
+        card.appendChild(nt);
+      }
+      card.appendChild(actions);
+      col.appendChild(card);
+    }
+    wrap.appendChild(col);
+  }
+}
+
+function applyKpiSummary(summary) {
+  el("newLeadsBadge").textContent = String(summary.new);
+  el("heroTotalLeads").textContent = String(summary.total);
+  el("kpiTotal").textContent = String(summary.total);
+  el("kpiNew").textContent = String(summary.new);
+  el("kpiActive").textContent = String(summary.active);
+  el("kpiWonSum").textContent = formatRub(summary.won_sum);
+}
+
+async function loadAndRenderCrm() {
+  try {
+    const rows = await apiFetchLeads();
+    state.leads = rows;
+
+    if (state.mode === "demo") {
+      updateStats(demoRead());
+    } else {
+      const statsRes = await fetch("/api/leads/stats", {
+        headers: { "X-Admin-Pin": state.pin },
+        signal: state.searchController ? state.searchController.signal : undefined,
+      });
+      if (statsRes.ok) applyKpiSummary(await statsRes.json());
+    }
+
+    el("crmAuthGate").hidden = true;
+    el("crmDashboard").hidden = false;
+
+    const isTable = state.crmView === "table";
+    el("crmTableWrap").hidden = !isTable;
+    el("crmKanbanWrap").hidden = isTable;
+    if (isTable) renderTable(rows);
+    else renderKanban(rows);
+    return true;
+  } catch (err) {
+    if (err.name === "AbortError") return false;
+    if (err.isAuthError || el("crmDashboard").hidden) {
+      el("crmDashboard").hidden = true;
+      el("crmAuthGate").hidden = false;
+      el("pinError").textContent = err.message;
+      el("pinError").hidden = false;
+    } else {
+      showToast(err.message || "Ошибка обновления данных CRM");
+    }
+    return false;
+  }
+}
+
+/* ==================== EVENT WIRING ==================== */
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await detectBackend();
+  await refreshPublicCounters();
+
+  el("tabLanding").addEventListener("click", () => switchView("landing"));
+  el("tabCrm").addEventListener("click", () => switchView("crm"));
+  el("openCrmFromHero").addEventListener("click", () => switchView("crm"));
+
+  // Arrow-key navigation on tabs
+  const tabs = [el("tabLanding"), el("tabCrm")];
+  tabs.forEach((tab, idx) => {
+    tab.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        const next = tabs[(idx + 1) % tabs.length];
+        next.focus();
+        next.click();
+      }
+    });
+  });
+
+  el("leadForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errBox = el("formError");
+    const okBox = el("formSuccess");
+    errBox.hidden = true;
+    okBox.hidden = true;
+
+    const payload = {
+      name: el("fName").value.trim(),
+      contact: el("fContact").value.trim(),
+      service: el("fService").value,
+      budget: Number(el("fBudget").value) || 0,
+      brief: el("fBrief").value.trim(),
+    };
+
+    if (payload.name.length < 2) {
+      errBox.textContent = "Укажите имя (минимум 2 символа).";
+      errBox.hidden = false;
+      return;
+    }
+    if (payload.contact.length < 3) {
+      errBox.textContent = "Укажите Telegram или телефон для связи.";
+      errBox.hidden = false;
+      return;
+    }
+    if (payload.brief.length < 5) {
+      errBox.textContent = "Опишите задачу хотя бы в 1 предложении.";
+      errBox.hidden = false;
+      return;
+    }
+
+    const submitBtn = el("submitLeadBtn");
+    submitBtn.disabled = true;
+    try {
+      const created = await apiCreateLead(payload);
+      state.highlightId = created.id;
+      el("leadForm").reset();
+      okBox.hidden = false;
+      await refreshPublicCounters();
+      showToast(`Заявка #${created.id} отправлена!`);
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.hidden = false;
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  el("jumpToNewLeadBtn").addEventListener("click", () => switchView("crm"));
+
+  const unlockWithPin = async (pin) => {
+    el("pinError").hidden = true;
+    state.pin = pin.trim();
+    const ok = await loadAndRenderCrm();
+    if (!ok) state.pin = "";
+  };
+
+  el("pinForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await unlockWithPin(el("pinInput").value);
+  });
+
+  el("quickPinBtn").addEventListener("click", async () => {
+    el("pinInput").value = "1234";
+    await unlockWithPin("1234");
+  });
+
+  el("lockCrmBtn").addEventListener("click", () => {
+    state.pin = "";
+    state.leads = [];
+    el("leadsTableBody").replaceChildren();
+    el("crmKanbanWrap").replaceChildren();
+    el("crmDashboard").hidden = true;
+    el("crmAuthGate").hidden = false;
+    el("pinInput").value = "";
+    el("pinError").hidden = true;
+  });
+
+  let searchTimer = null;
+  el("crmSearch").addEventListener("input", (e) => {
+    state.search = e.target.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      loadAndRenderCrm();
+    }, 260);
+  });
+
+  el("statusFilters").addEventListener("click", async (e) => {
+    const btn = e.target.closest(".pill");
+    if (!btn) return;
+    for (const p of el("statusFilters").querySelectorAll(".pill")) {
+      p.classList.remove("active");
+      p.setAttribute("aria-pressed", "false");
+    }
+    btn.classList.add("active");
+    btn.setAttribute("aria-pressed", "true");
+    state.filterStatus = btn.dataset.status;
+    await loadAndRenderCrm();
+  });
+
+  el("viewTableBtn").addEventListener("click", async () => {
+    state.crmView = "table";
+    el("viewTableBtn").classList.add("active");
+    el("viewTableBtn").setAttribute("aria-pressed", "true");
+    el("viewKanbanBtn").classList.remove("active");
+    el("viewKanbanBtn").setAttribute("aria-pressed", "false");
+    await loadAndRenderCrm();
+  });
+
+  el("viewKanbanBtn").addEventListener("click", async () => {
+    state.crmView = "kanban";
+    el("viewKanbanBtn").classList.add("active");
+    el("viewKanbanBtn").setAttribute("aria-pressed", "true");
+    el("viewTableBtn").classList.remove("active");
+    el("viewTableBtn").setAttribute("aria-pressed", "false");
+    await loadAndRenderCrm();
+  });
+
+  el("refreshCrmBtn").addEventListener("click", async () => {
+    const ok = await loadAndRenderCrm();
+    if (ok) showToast("Список заявок обновлён");
+  });
+
+  el("exportCsvBtn").addEventListener("click", exportCsv);
+
+  // Auto-mount Project 3 Shadow DOM RAG Widget when local ecosystem (port 8002) is running
+  (async function mountOptionalRagWidget() {
+    if (state.mode !== "live") return;
+    if (location.hostname !== "127.0.0.1" && location.hostname !== "localhost") return;
+    const ragBase = `${location.protocol}//${location.hostname}:8002`;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 700);
+    try {
+      const res = await fetch(`${ragBase}/api/health`, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!res.ok) return;
+      if (document.getElementById("nordflow-rag-widget-script")) return;
+      const script = document.createElement("script");
+      script.id = "nordflow-rag-widget-script";
+      script.src = `${ragBase}/widget.js`;
+      script.setAttribute("data-api-base", ragBase);
+      document.body.appendChild(script);
+      addLog("WIDGET", `${ragBase}/widget.js`, 200, "AI RAG-виджет подключён");
+    } catch {
+      clearTimeout(timer);
+    }
+  })();
+});
+</script>
+<script>window.addEventListener('load',()=>{if(location.hash==='#board'){document.getElementById('tabCrm').click();document.getElementById('quickPinBtn').click()}})</script></body>
+</html>

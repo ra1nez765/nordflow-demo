@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="ru">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NordFlow AI Lead Bot — Интерактивная витрина</title>
+  
+  
+  
+  <style>
+    :root {
+      --bg: #faf9f6;
+      --surface: #ffffff;
+      --surface-subtle: #f3f1ec;
+      --surface-ink: #141716;
+      --border: rgba(20, 23, 22, 0.09);
+      --border-strong: rgba(20, 23, 22, 0.16);
+      --ink: #141716;
+      --ink-secondary: #3f4643;
+      --ink-muted: #5d6662;
+      --accent: #0f5257;
+      --accent-hover: #0a3c40;
+      --accent-soft: #e9f3f3;
+      --accent-ink: #0b4145;
+      --ok-bg: #eaf5ef;
+      --ok-ink: #115e3b;
+      --warn-bg: #fdf5e6;
+      --warn-ink: #8c4f05;
+      --danger-bg: #fdf0ee;
+      --danger-ink: #99261b;
+      --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .page {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 16px 24px 36px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .status-strip {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--ink-secondary);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #115e3b;
+    }
+
+    .hero-head {
+      margin-bottom: 18px;
+      max-width: 760px;
+    }
+
+    .eyebrow {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin: 0 0 8px;
+    }
+
+    .hero-head h2 {
+      margin: 0 0 10px;
+      font-size: clamp(1.65rem, 3vw, 2.35rem);
+      line-height: 1.14;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+    }
+
+    .hero-head p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.98rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 310px minmax(0, 1fr) 310px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 1px 2px rgba(20, 23, 22, 0.04);
+    }
+
+    .panel-title {
+      margin: 0 0 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+
+    .preset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .preset-btn {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: border-color 180ms var(--ease), background-color 180ms var(--ease), transform 180ms var(--ease);
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      transform: translateY(-1px);
+    }
+
+    .preset-tag {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 3px;
+    }
+
+    .custom-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .custom-form label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+
+    .custom-form textarea {
+      width: 100%;
+      min-height: 82px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      font-family: inherit;
+      font-size: 0.86rem;
+      color: var(--ink);
+      background: var(--surface);
+      resize: vertical;
+    }
+
+    .btn-primary {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 9px;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease);
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    /* Telegram Phone Simulator */
+    .tg-frame {
+      background: var(--surface-ink);
+      border-radius: 22px;
+      padding: 10px;
+      box-shadow: 0 20px 50px rgba(20, 23, 22, 0.14);
+    }
+
+    .tg-screen {
+      background: #eceae4;
+      border-radius: 15px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 540px;
+    }
+
+    .tg-header {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tg-bot-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tg-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.86rem;
+    }
+
+    .tg-bot-name {
+      font-weight: 700;
+      font-size: 0.9rem;
+      display: block;
+      line-height: 1.2;
+    }
+
+    .tg-bot-state {
+      font-size: 0.74rem;
+      color: var(--accent);
+    }
+
+    .tg-chat {
+      flex: 1;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      max-height: 520px;
+    }
+
+    .tg-msg {
+      max-width: 90%;
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 0.86rem;
+      line-height: 1.5;
+      animation: fadeUp 220ms var(--ease);
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .tg-msg.client {
+      align-self: flex-end;
+      background: var(--accent);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .tg-msg.bot {
+      align-self: flex-start;
+      background: #ffffff;
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+      width: 100%;
+    }
+
+    .tg-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+    }
+
+    .tg-status {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+    }
+
+    .tg-status.ok { background: var(--ok-bg); color: var(--ok-ink); }
+    .tg-status.rej { background: var(--danger-bg); color: var(--danger-ink); }
+
+    .tg-kv {
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      gap: 4px 8px;
+      font-size: 0.83rem;
+      margin-bottom: 8px;
+    }
+
+    .tg-k { color: var(--ink-muted); font-weight: 600; }
+    .tg-v { color: var(--ink); font-weight: 600; word-break: break-word; }
+
+    .tg-quote {
+      margin: 8px 0;
+      padding: 7px 10px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.82rem;
+      color: var(--ink-secondary);
+    }
+
+    .tg-foot {
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      margin-top: 6px;
+    }
+
+    .tg-kb {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tg-kb-btn {
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+
+    .tg-kb-btn.take:hover { background: var(--ok-bg); border-color: #115e3b; color: var(--ok-ink); }
+    .tg-kb-btn.reject:hover { background: var(--danger-bg); border-color: #99261b; color: var(--danger-ink); }
+
+    /* Telemetry / CRM Output */
+    .kpi-stack {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .kpi-lbl {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+    }
+
+    .kpi-num {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .code-pane {
+      background: var(--surface-ink);
+      color: #e6ecea;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 0.75rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+    }
+
+    .crm-note {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+      font-weight: 600;
+      transition: background-color 220ms var(--ease), transform 220ms var(--ease);
+    }
+
+    @keyframes typingDot {
+      0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+      40% { opacity: 1; transform: translateY(-2px); }
+    }
+
+    @keyframes payloadFlash {
+      0% { box-shadow: 0 0 0 0 rgba(15, 82, 87, 0.45); }
+      100% { box-shadow: 0 0 0 8px rgba(15, 82, 87, 0); }
+    }
+
+    @keyframes livePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(17, 94, 59, 0.32); }
+      50% { box-shadow: 0 0 0 5px rgba(17, 94, 59, 0); }
+    }
+
+    .dot { animation: livePulse 2.6s ease-in-out infinite; }
+
+    .tg-typing {
+      align-self: flex-start;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px 14px 14px 4px;
+      padding: 9px 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      animation: fadeUp 180ms var(--ease);
+    }
+
+    .tg-dots {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .tg-dots span {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: typingDot 1s ease-in-out infinite;
+    }
+
+    .tg-dots span:nth-child(2) { animation-delay: 140ms; }
+    .tg-dots span:nth-child(3) { animation-delay: 280ms; }
+
+    .flash-ring {
+      animation: payloadFlash 520ms var(--ease);
+    }
+
+    @media (max-width: 1024px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    @media (pointer: coarse), (max-width: 900px) {
+      .btn-primary, .tg-kb-btn { min-height: 44px; }
+      .page { padding: 14px 14px 36px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+<style>body,button,input,textarea,select{font-family:'Segoe UI',Arial,sans-serif}#demobar{display:flex;align-items:center;justify-content:center;gap:8px 24px;flex-wrap:wrap;padding:6px 12px;background:#073d3e;color:white;font:14px/1.4 'Segoe UI',sans-serif;text-align:center}#demobar a{display:inline-flex;align-items:center;min-height:44px;color:#caf5ca;text-decoration:underline;font-weight:bold}body{margin:0}</style></head>
+<body><div id="demobar"><a href="./index.html">← Все проекты</a><span>Демо в браузере · Симулятор без отправки в Telegram · Используйте вымышленные данные</span></div>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M5.5 18.5V5.5L18.5 18.5V5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div>
+          <h1>NordFlow AI Lead Bot</h1>
+          <span class="brand-sub">aiogram 3 · AI-парсер заявок · SQLite WAL · Интеграция с CRM</span>
+        </div>
+      </div>
+      <div class="status-strip">
+        <span class="dot" aria-hidden="true"></span>
+        <span>Интерактивный симулятор · Разбор по правилам</span>
+      </div>
+    </header>
+
+    <section class="hero-head">
+      <p class="eyebrow">Автоматизация входящих заявок в Telegram</p>
+      <h2>Свободное сообщение клиента превращается в карточку заявки</h2>
+      <p>Выберите готовый пример или введите произвольный текст заявки: бот извлечёт имя, контакт, услугу, бюджет и срок, а после подтверждения менеджером покажет данные для Mini-CRM.</p>
+    </section>
+
+    <main class="layout">
+      <aside class="panel">
+        <h3 class="panel-title">Сценарии клиентов</h3>
+        <div class="preset-list" id="presetList"></div>
+
+        <form class="custom-form" id="customForm">
+          <label for="customInput">Или введите произвольную заявку</label>
+          <textarea id="customInput" placeholder="Напр.: Меня зовут Сергей, нужен лендинг с CRM, бюджет 90к, за 2 недели, client@example.com"></textarea>
+          <button type="submit" class="btn-primary">Отправить боту</button>
+        </form>
+      </aside>
+
+      <section class="tg-frame" aria-label="Симулятор Telegram">
+        <div class="tg-screen">
+          <div class="tg-header">
+            <div class="tg-bot-meta">
+              <div class="tg-avatar">N</div>
+              <div>
+                <span class="tg-bot-name">NordFlow Lead Bot</span>
+                <span class="tg-bot-state">бот · менеджер-чат</span>
+              </div>
+            </div>
+            <span class="mono" style="font-size:0.74rem;color:var(--ink-muted);">aiogram 3.x</span>
+          </div>
+          <div class="tg-chat" id="tgChat" role="log" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <h3 class="panel-title">SQLite + CRM Payload</h3>
+        <div class="kpi-stack">
+          <div class="kpi-box">
+            <span class="kpi-lbl">Принято в работу</span>
+            <span class="kpi-num mono" id="statTaken">0</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-lbl">Сумма в работе</span>
+            <span class="kpi-num mono" id="statSum">0 ₽</span>
+          </div>
+        </div>
+        <pre class="code-pane mono" id="crmPayloadBox">// Нажмите «Взять в работу» на карточке заявки,
+// чтобы увидеть JSON-пакет для POST /api/leads</pre>
+        <div class="crm-note" id="crmStatusNote">Ожидает подтверждения менеджером (защита от спама в CRM).</div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const PRESETS = [
+        {
+          tag: "Лендинг + CRM",
+          text: "Добрый день! Меня зовут Алексей, нужен лендинг + мини-CRM для автосервиса. Бюджет 85 000 ₽, срок 2 недели, писать в auto@example.com",
+        },
+        {
+          tag: "AI Telegram-бот",
+          text: "Иван, нужен Telegram-бот с ИИ для приёма заявок с выгрузкой в CRM, бюджет от 90к до 140к, срочно, +7 000 000-00-00",
+        },
+        {
+          tag: "AI RAG-ассистент",
+          text: "Привет, я Мария (maria@example.com). Хотим AI-консультанта по базе знаний PDF/MD на сайт, ориентир 150 тыс., до конца месяца.",
+        },
+      ];
+
+      let seq = 0;
+      let takenCount = 0;
+      let takenSum = 0;
+
+      const presetList = document.getElementById("presetList");
+      const customForm = document.getElementById("customForm");
+      const customInput = document.getElementById("customInput");
+      const tgChat = document.getElementById("tgChat");
+      const statTaken = document.getElementById("statTaken");
+      const statSum = document.getElementById("statSum");
+      const crmPayloadBox = document.getElementById("crmPayloadBox");
+      const crmStatusNote = document.getElementById("crmStatusNote");
+
+      function formatRub(val) {
+        return val > 0 ? new Intl.NumberFormat("ru-RU").format(val) + " ₽" : "Не указан";
+      }
+
+      function parseLeadLocal(raw) {
+        const text = raw.trim();
+        const email = text.match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
+        const tg = text.match(/(?:^|\s)(@[a-zA-Z0-9_]{4,32})/);
+        const phone = text.match(/(?:\+7|8)[\s\-()]*\d{3}[\s\-()]*\d{3}[\s\-()]*\d{2}[\s\-()]*\d{2}/);
+        const contact = (tg && tg[1]) || (email && email[0]) || (phone && phone[0]) || "demo@example.com";
+
+        let scrubbed = text.replace(contact, " ").replace(phone ? phone[0] : "", " ");
+        let budget = 0;
+        const rangeK = scrubbed.match(/(?:от\s*)?(\d+(?:[.,]\d+)?)\s*(?:к|k)?\s*(?:до|-|–)\s*(\d+(?:[.,]\d+)?)\s*(к|k|тыс)/i);
+        const singleK = scrubbed.match(/(\d+(?:[.,]\d+)?)\s*(к|k|тыс\.?|млн)/i);
+        const curNum = scrubbed.match(/(\d[\d\s]{2,})\s*(?:₽|руб|р\b)/i);
+        if (rangeK) {
+          budget = Math.round(parseFloat(rangeK[2].replace(",", ".")) * 1000);
+        } else if (singleK) {
+          const mult = /млн/i.test(singleK[2]) ? 1000000 : 1000;
+          budget = Math.round(parseFloat(singleK[1].replace(",", ".")) * mult);
+        } else if (curNum) {
+          budget = parseInt(curNum[1].replace(/\s+/g, ""), 10) || 0;
+        }
+
+        const nameMatch =
+          text.match(/меня\s+зовут\s+([А-ЯЁA-Z][а-яёa-z]{1,20})/i) ||
+          text.match(/(?:^|[\s,!.])я\s+([А-ЯЁA-Z][а-яёa-z]{1,20})/i) ||
+          text.match(/^([А-ЯЁ][а-яё]{2,20}),/);
+        const name = nameMatch ? nameMatch[1] : "Клиент Telegram";
+
+        let service = "Лендинг + Мини-CRM";
+        if (/rag|базе знаний|консультант|pdf/i.test(text)) service = "AI RAG-ассистент";
+        else if (/бот|telegram|телеграм/i.test(text)) service = "AI Telegram-бот";
+
+        let deadline = "По согласованию";
+        const dl = text.match(/(?:срок\s+)?(\d+\s*(?:недел[иья]|дн[яей])|за\s+\d+\s*(?:недел[иья]|дн[яей])|до конца\s+[а-яё]+|срочно)/i);
+        if (dl) deadline = dl[1].replace(/[.,;]+$/, "").trim();
+
+        return {
+          id: ++seq,
+          name,
+          contact,
+          service,
+          budget,
+          deadline,
+          summary: text.slice(0, 220),
+          confidence: budget > 0 && contact !== "demo@example.com" ? 94 : 78,
+        };
+      }
+
+      function el(tag, cls, txt) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (txt !== undefined) node.textContent = txt;
+        return node;
+      }
+
+      function appendClientAndCard(text, instant) {
+        const lead = parseLeadLocal(text);
+
+        const clientMsg = el("div", "tg-msg client", text);
+        tgChat.appendChild(clientMsg);
+        tgChat.scrollTop = tgChat.scrollHeight;
+
+        const renderBotCard = () => {
+          const card = el("div", "tg-msg bot");
+          const head = el("div", "tg-card-head");
+          head.appendChild(el("span", "", `Заявка #${lead.id}`));
+          const statusBadge = el("span", "tg-status", "● Новая");
+          head.appendChild(statusBadge);
+          card.appendChild(head);
+
+          const kv = el("div", "tg-kv");
+          [
+            ["Клиент", lead.name],
+            ["Контакт", lead.contact],
+            ["Услуга", lead.service],
+            ["Бюджет", formatRub(lead.budget)],
+            ["Срок", lead.deadline],
+          ].forEach(([k, v]) => {
+            kv.appendChild(el("span", "tg-k", k));
+            kv.appendChild(el("span", "tg-v" + (k === "Контакт" || k === "Бюджет" ? " mono" : ""), v));
+          });
+          card.appendChild(kv);
+
+          card.appendChild(el("div", "tg-quote", lead.summary));
+          card.appendChild(el("div", "tg-foot", `Разбор по правилам`));
+
+          const kb = el("div", "tg-kb");
+          const takeBtn = el("button", "tg-kb-btn take", "Взять в работу");
+          takeBtn.type = "button";
+          const rejectBtn = el("button", "tg-kb-btn reject", "Отклонить");
+          rejectBtn.type = "button";
+
+          takeBtn.addEventListener("click", () => {
+            statusBadge.textContent = "✓ В работе";
+            statusBadge.className = "tg-status ok";
+            kb.remove();
+            takenCount += 1;
+            takenSum += lead.budget;
+            statTaken.textContent = String(takenCount);
+            statSum.textContent = formatRub(takenSum);
+            const payload = {
+              name: lead.name,
+              contact: lead.contact,
+              service: lead.service,
+              budget: lead.budget,
+              brief: `[AI TG Bot #${lead.id}] Срок: ${lead.deadline}. ${lead.summary}`,
+            };
+            crmPayloadBox.textContent = JSON.stringify(payload, null, 2);
+            crmPayloadBox.classList.remove("flash-ring");
+            void crmPayloadBox.offsetWidth;
+            crmPayloadBox.classList.add("flash-ring");
+            crmStatusNote.textContent = `Заявка #${lead.id} подтверждена -> готова к отправке в POST /api/leads (Проект 1).`;
+          });
+
+          rejectBtn.addEventListener("click", () => {
+            statusBadge.textContent = "× Отклонена";
+            statusBadge.className = "tg-status rej";
+            kb.remove();
+            crmStatusNote.textContent = `Заявка #${lead.id} отклонена — в CRM не отправляется.`;
+          });
+
+          kb.appendChild(takeBtn);
+          kb.appendChild(rejectBtn);
+          card.appendChild(kb);
+          tgChat.appendChild(card);
+          tgChat.scrollTop = tgChat.scrollHeight;
+        };
+
+        if (instant) {
+          renderBotCard();
+          return;
+        }
+
+        const typing = el("div", "tg-typing");
+        const dots = el("span", "tg-dots");
+        dots.appendChild(el("span"));
+        dots.appendChild(el("span"));
+        dots.appendChild(el("span"));
+        typing.appendChild(dots);
+        typing.appendChild(el("span", "", "NordFlow AI разбирает заявку…"));
+        tgChat.appendChild(typing);
+        tgChat.scrollTop = tgChat.scrollHeight;
+
+        setTimeout(() => {
+          typing.remove();
+          renderBotCard();
+        }, 320);
+      }
+
+      PRESETS.forEach((p) => {
+        const btn = el("button", "preset-btn");
+        btn.type = "button";
+        btn.appendChild(el("span", "preset-tag", p.tag));
+        btn.appendChild(el("span", "", p.text));
+        btn.addEventListener("click", () => appendClientAndCard(p.text, false));
+        presetList.appendChild(btn);
+      });
+
+      customForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = customInput.value.trim();
+        if (val.length < 4) return;
+        appendClientAndCard(val, false);
+        customInput.value = "";
+      });
+
+      // Seed 1 live example on load for immediate visual impact
+      appendClientAndCard(PRESETS[0].text, true);
+    })();
+  </script>
+</body>
+</html>
