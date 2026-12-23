@@ -28,7 +28,7 @@ export function Answers() {
     <div className="answers">
       <section className="ask">
         <h1>Ответы из документов</h1>
-        <p className="lead">Система отвечает дословной цитатой и показывает, откуда она. Если ответа в документах нет, вопрос уходит менеджеру.</p>
+        <p className="lead">Система отвечает дословной цитатой и показывает, откуда она. Если ответа в документах нет, она так и скажет, а вопрос можно передать менеджеру.</p>
         <form onSubmit={(e) => { e.preventDefault(); run(q); }}>
           <input aria-label="Вопрос" value={q} maxLength={200} onChange={(e) => setQ(e.target.value)} placeholder="Спросите о цене, сроках, доставке" />
           <Button kind="main" type="submit" disabled={!q.trim()}>Спросить</Button>
