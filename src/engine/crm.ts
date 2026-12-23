@@ -1,0 +1,333 @@
+import { materialById, productById, quote, readyBy } from './catalog';
+import { date, days, rub } from './format';
+import { merge, missing, parse, type Fields, type Required } from './parse';
+
+export const STAGES = [
+  { id: 'new', title: 'Новые', limit: 4 },
+  { id: 'measure', title: 'Замер', limit: 48 },
+  { id: 'quote', title: 'Расчёт', limit: 24 },
+  { id: 'make', title: 'Изготовление', limit: 0 },
+  { id: 'done', title: 'Готово', limit: 0 },
+] as const;
+export type StageId = (typeof STAGES)[number]['id'];
+export const stageTitle = (id: StageId) => STAGES.find((s) => s.id === id)!.title;
+
+export type Channel = 'telegram' | 'site' | 'mail';
+export const CHANNELS: Record<Channel, string> = { telegram: 'Telegram', site: 'Сайт', mail: 'Почта' };
+
+export interface Message { from: 'client' | 'manager' | 'auto'; text: string; at: number }
+export interface Lead {
+  id: string;
+  channel: Channel;
+  messages: Message[];
+  fields: Fields;
+  /** Поля, исправленные менеджером. Разбор новых сообщений их не трогает. */
+  locked: (keyof Fields)[];
+  /** new: ждёт решения; asked: ждём ответа клиента; queued: CRM недоступна; sent: сделка создана */
+  status: 'new' | 'asked' | 'queued' | 'sent';
+  dealId?: string;
+  /** Ответ, который пришлёт вымышленный клиент, если его переспросить */
+  reply?: string;
+}
+export interface LogEntry { at: number; text: string }
+export interface Deal {
+  id: string;
+  num: number;
+  leadId: string;
+  channel: Channel;
+  fields: Fields;
+  stage: StageId;
+  stageSince: number;
+  createdAt: number;
+  sum: number;
+  senior: boolean;
+  task?: { text: string; due: number };
+  lost?: string;
+  log: LogEntry[];
+}
+export interface Rules { askMissing: boolean; dedupe: boolean; senior: boolean; seniorFrom: number }
+export interface Run { at: number; text: string; leadId?: string; tone: 'ok' | 'wait' | 'info' }
+export interface State {
+  leads: Lead[];
+  deals: Deal[];
+  crmOnline: boolean;
+  rules: Rules;
+  runs: Run[];
+  nextNum: number;
+}
+
+export type Action =
+  | { type: 'receive'; id: string; channel: Channel; text: string; reply?: string; now: number }
+  | { type: 'client'; leadId: string; text: string; now: number }
+  | { type: 'say'; leadId: string; text: string; now: number }
+  | { type: 'ask'; leadId: string; now: number }
+  | { type: 'edit'; leadId: string; patch: Fields; now: number }
+  | { type: 'send'; leadId: string; now: number; separate?: boolean }
+  | { type: 'crm'; online: boolean; now: number }
+  | { type: 'move'; dealId: string; stage: StageId; now: number }
+  | { type: 'task'; dealId: string; task?: { text: string; due: number }; now: number }
+  | { type: 'note'; dealId: string; text: string; now: number }
+  | { type: 'lose'; dealId: string; reason?: string; now: number }
+  | { type: 'rules'; patch: Partial<Rules>; now: number }
+  | { type: 'restore'; state: State };
+
+const HOUR = 3_600_000;
+export const hoursOf = (ms: number) => Math.floor(ms / HOUR);
+
+export const priceOf = (f: Fields) => (f.product ? quote(f.product, f.qty ?? 1, f.material ?? 'oak') : undefined);
+
+export function itemTitle(f: Fields) {
+  if (!f.product) return 'Изделие не указано';
+  const p = productById(f.product);
+  return (f.qty ?? 1) > 1 ? `${p.title} × ${f.qty}` : p.title;
+}
+export const itemDetails = (f: Fields) =>
+  [f.material && materialById(f.material).title, f.size].filter(Boolean).join(', ');
+
+/** Сверка заявки с прайсом и сроками. Каждая строка объясняет, на чём основана. */
+export function check(f: Fields, now: number): { ok: boolean; text: string; kind: 'budget' | 'deadline' }[] {
+  const q = priceOf(f);
+  if (!q) return [];
+  const out: { ok: boolean; text: string; kind: 'budget' | 'deadline' }[] = [];
+  if (f.budget !== undefined) {
+    const diff = f.budget - q.price;
+    out.push({ kind: 'budget', ok: diff >= 0, text: diff >= 0 ? `По прайсу ${rub(q.price)}, в бюджет укладываемся` : `По прайсу ${rub(q.price)}, не хватает ${rub(-diff)}` });
+  }
+  if (f.deadline !== undefined) {
+    const ready = readyBy(q.days, now);
+    out.push({
+      kind: 'deadline',
+      ok: ready <= f.deadline,
+      text: ready <= f.deadline ? `Делаем ${days(q.days)}, успеваем` : `Делаем ${days(q.days)}, будет готово ${date(ready, now)}`,
+    });
+  }
+  return out;
+}
+
+const ASK: Record<Required, string> = {
+  product: 'какая мебель нужна',
+  budget: 'на какой бюджет рассчитываете',
+  deadline: 'к какой дате нужен заказ',
+  contact: 'как с вами связаться: телефон, почта или Telegram',
+};
+/** Один вопрос сразу про всё, чего не хватает. Клиента не спрашивают о том, что он уже написал. */
+export function question(f: Fields) {
+  const list = missing(f).map((k) => ASK[k]);
+  if (!list.length) return '';
+  const last = list.pop()!;
+  const hello = f.name ? `${f.name}, здравствуйте!` : 'Здравствуйте!';
+  return `${hello} Подскажите, пожалуйста, ${list.length ? `${list.join(', ')} и ${last}` : last}?`;
+}
+
+/** Черновик ответа клиенту: цена и срок из прайса, без обещаний сверх документов. */
+export function draft(f: Fields, now: number) {
+  const q = priceOf(f);
+  const hello = f.name ? `${f.name}, здравствуйте!` : 'Здравствуйте!';
+  if (!q || !f.product) return question(f);
+  const p = productById(f.product);
+  const count = (f.qty ?? 1) > 1 ? `, ${f.qty} шт.` : '';
+  const lines = [`${hello} ${p.title} ${materialById(f.material ?? 'oak').of}${count}: цена от ${rub(q.price)}, изготовление ${days(q.days)} после предоплаты.`];
+  if (f.deadline !== undefined) {
+    const ready = readyBy(q.days, now);
+    lines.push(ready <= f.deadline ? `К ${date(f.deadline, now)} успеваем.` : `К ${date(f.deadline, now)} не успеем: если начать сегодня, будет готово ${date(ready, now)}. Подойдёт?`);
+  }
+  if (f.budget !== undefined && f.budget < q.price) {
+    const ash = quote(f.product, f.qty ?? 1, 'ash').price;
+    lines.push(f.material !== 'ash' && ash <= f.budget ? `Если взять ясень, получится от ${rub(ash)} и уложимся в ваш бюджет.` : 'Цена выше вашего бюджета. Могу предложить размер поменьше.');
+  }
+  if (f.size) lines.push('Точную сумму по вашему размеру назовём после замера.');
+  return lines.join(' ');
+}
+
+const contactKey = (c?: string) => c?.toLowerCase().replace(/[^\da-z@.]/g, '');
+export const isOpen = (d: Deal) => !d.lost && d.stage !== 'done';
+const ofContact = (state: State, lead: Lead) => {
+  const key = contactKey(lead.fields.contact);
+  return key ? state.deals.filter((d) => isOpen(d) && d.leadId !== lead.id && contactKey(d.fields.contact) === key) : [];
+};
+/** Открытая сделка того же клиента о том же изделии. Другое изделие старую сделку не меняет. */
+export const twin = (state: State, lead: Lead) =>
+  ofContact(state, lead).find((d) => !lead.fields.product || !d.fields.product || d.fields.product === lead.fields.product);
+/** Открытая сделка того же клиента, но о другом изделии. */
+export const neighbour = (state: State, lead: Lead) => (twin(state, lead) ? undefined : ofContact(state, lead)[0]);
+
+/** Сделка стоит дольше нормы для своего этапа, пропустила задачу или обещанную дату. */
+export function late(d: Deal, now: number): string | undefined {
+  if (!isOpen(d)) return undefined;
+  if (d.task && d.task.due < now) return 'просрочена задача';
+  if (d.stage === 'make' && d.fields.deadline !== undefined && d.fields.deadline + 24 * HOUR < now) return 'прошёл срок заказа';
+  const limit = STAGES.find((s) => s.id === d.stage)!.limit;
+  if (limit && now - d.stageSince > limit * HOUR) return `дольше нормы на этапе`;
+  return undefined;
+}
+
+const run = (s: State, r: Run): State => ({ ...s, runs: [r, ...s.runs].slice(0, 60) });
+const setLead = (s: State, id: string, f: (l: Lead) => Lead): State => ({ ...s, leads: s.leads.map((l) => (l.id === id ? f(l) : l)) });
+const setDeal = (s: State, id: string, f: (d: Deal) => Deal): State => ({ ...s, deals: s.deals.map((d) => (d.id === id ? f(d) : d)) });
+const who = (l: Lead) => l.fields.name ?? l.fields.contact ?? 'клиент';
+
+function autoAsk(s: State, id: string, now: number): State {
+  const lead = s.leads.find((l) => l.id === id)!;
+  if (!s.rules.askMissing || lead.status !== 'new' || !missing(lead.fields).length) return s;
+  return run(ask(s, id, now, 'auto'), { at: now, leadId: id, tone: 'wait', text: `Не хватает данных, система сама уточнила у клиента (${who(lead)})` });
+}
+
+function ask(s: State, id: string, now: number, from: 'manager' | 'auto'): State {
+  return setLead(s, id, (l) => {
+    const text = question(l.fields);
+    return text ? { ...l, status: l.status === 'new' ? 'asked' : l.status, messages: [...l.messages, { from, text, at: now }] } : l;
+  });
+}
+
+function createDeal(s: State, lead: Lead, now: number): State {
+  const sum = lead.fields.budget ?? priceOf(lead.fields)?.price ?? 0;
+  const senior = s.rules.senior && sum >= s.rules.seniorFrom;
+  const deal: Deal = {
+    id: `d-${lead.id}`,
+    num: s.nextNum,
+    leadId: lead.id,
+    channel: lead.channel,
+    fields: lead.fields,
+    stage: 'new',
+    stageSince: now,
+    createdAt: now,
+    sum,
+    senior,
+    log: [{ at: now, text: `Сделка создана из заявки, ${CHANNELS[lead.channel]}` }],
+  };
+  let next: State = { ...s, nextNum: s.nextNum + 1, deals: [deal, ...s.deals] };
+  next = setLead(next, lead.id, (l) => ({ ...l, status: 'sent', dealId: deal.id }));
+  next = run(next, { at: now, leadId: lead.id, tone: 'ok', text: `Создана сделка № ${deal.num}, ${itemTitle(lead.fields).toLowerCase()}` });
+  return senior ? run(next, { at: now, leadId: lead.id, tone: 'info', text: `Сделка № ${deal.num} от ${rub(s.rules.seniorFrom)}, передана старшему менеджеру` }) : next;
+}
+
+/** Отправка в CRM. Номер заявки служит ключом: сколько ни повторяй, сделка будет одна. */
+function deliver(s: State, id: string, now: number, separate = false): State {
+  const lead = s.leads.find((l) => l.id === id);
+  if (!lead || lead.status === 'sent') return s;
+  if (!s.crmOnline) {
+    if (lead.status === 'queued') return s;
+    return run(setLead(s, id, (l) => ({ ...l, status: 'queued' })), { at: now, leadId: id, tone: 'wait', text: `CRM не отвечает, заявка сохранена и ждёт (${who(lead)})` });
+  }
+  const same = s.rules.dedupe && !separate ? twin(s, lead) : undefined;
+  if (same) {
+    let next = setDeal(s, same.id, (d) => {
+      const fields = merge(d.fields, lead.fields);
+      const sum = lead.fields.budget ?? d.sum;
+      const senior = d.senior || (s.rules.senior && sum >= s.rules.seniorFrom);
+      const log = [{ at: now, text: `Клиент написал снова (${CHANNELS[lead.channel]}), данные дополнены` }, ...d.log];
+      return { ...d, fields, sum, senior, log: senior && !d.senior ? [{ at: now, text: `Сумма от ${rub(s.rules.seniorFrom)}, передана старшему менеджеру` }, ...log] : log };
+    });
+    next = setLead(next, id, (l) => ({ ...l, status: 'sent', dealId: same.id }));
+    return run(next, { at: now, leadId: id, tone: 'info', text: `Контакт уже есть в сделке № ${same.num}, вторую не создаём` });
+  }
+  return createDeal(s, lead, now);
+}
+
+export function reduce(s: State, a: Action): State {
+  switch (a.type) {
+    case 'receive': {
+      if (s.leads.some((l) => l.id === a.id)) return s;
+      const lead: Lead = { id: a.id, channel: a.channel, reply: a.reply, status: 'new', locked: [], fields: parse(a.text, a.now).fields, messages: [{ from: 'client', text: a.text, at: a.now }] };
+      const next = run({ ...s, leads: [lead, ...s.leads] }, { at: a.now, leadId: a.id, tone: 'info', text: `Новая заявка, ${CHANNELS[a.channel]} (${who(lead)})` });
+      return autoAsk(next, a.id, a.now);
+    }
+    case 'client': {
+      const next = setLead(s, a.leadId, (l) => ({
+        ...l,
+        status: l.status === 'asked' ? 'new' : l.status,
+        reply: undefined,
+        fields: l.status === 'sent' ? l.fields : merge(l.fields, parse(a.text, a.now).fields, l.locked),
+        messages: [...l.messages, { from: 'client', text: a.text, at: a.now }],
+      }));
+      const lead = s.leads.find((l) => l.id === a.leadId);
+      const deal = lead?.status === 'sent' ? s.deals.find((d) => d.id === lead.dealId) : undefined;
+      if (!deal) return next;
+      // Сделка уже в работе: пустые поля заполняем, остальное меняет менеджер. Само сообщение видно в истории.
+      const fields = merge(parse(a.text, a.now).fields, deal.fields);
+      const sum = deal.fields.budget === undefined && fields.budget !== undefined ? fields.budget : deal.sum;
+      return run(setDeal(next, deal.id, (d) => ({ ...d, fields, sum, log: [{ at: a.now, text: `Клиент написал: ${a.text.trim()}` }, ...d.log] })), { at: a.now, leadId: a.leadId, tone: 'info', text: `Новое сообщение по сделке № ${deal.num}` });
+    }
+    case 'say':
+      return a.text.trim() ? setLead(s, a.leadId, (l) => ({ ...l, messages: [...l.messages, { from: 'manager', text: a.text.trim(), at: a.now }] })) : s;
+    case 'ask':
+      return ask(s, a.leadId, a.now, 'manager');
+    case 'edit':
+      return setLead(s, a.leadId, (l) =>
+        l.status === 'sent' ? l : { ...l, fields: { ...l.fields, ...a.patch }, locked: [...new Set([...l.locked, ...(Object.keys(a.patch) as (keyof Fields)[])])] },
+      );
+    case 'send':
+      return deliver(s, a.leadId, a.now, a.separate);
+    case 'crm': {
+      if (a.online === s.crmOnline) return s;
+      let next = run({ ...s, crmOnline: a.online }, { at: a.now, tone: a.online ? 'ok' : 'wait', text: a.online ? 'CRM снова на связи' : 'CRM отключена' });
+      if (!a.online) return next;
+      // Старые заявки уходят первыми
+      for (const l of [...next.leads].reverse()) if (l.status === 'queued') next = deliver(next, l.id, a.now);
+      return next;
+    }
+    case 'move':
+      return setDeal(s, a.dealId, (d) =>
+        d.stage === a.stage || d.lost ? d : { ...d, stage: a.stage, stageSince: a.now, log: [{ at: a.now, text: `${stageTitle(d.stage)} → ${stageTitle(a.stage)}` }, ...d.log] },
+      );
+    case 'task':
+      return setDeal(s, a.dealId, (d) => ({
+        ...d,
+        task: a.task,
+        log: [{ at: a.now, text: a.task ? `Задача: ${a.task.text}` : `Выполнено: ${d.task?.text ?? 'задача'}` }, ...d.log],
+      }));
+    case 'note':
+      return a.text.trim() ? setDeal(s, a.dealId, (d) => ({ ...d, log: [{ at: a.now, text: a.text.trim() }, ...d.log] })) : s;
+    case 'lose':
+      return setDeal(s, a.dealId, (d) => ({ ...d, lost: a.reason, log: [{ at: a.now, text: a.reason ? `Отказ: ${a.reason}` : 'Сделка возвращена в работу' }, ...d.log] }));
+    case 'rules':
+      return { ...s, rules: { ...s.rules, ...a.patch } };
+    case 'restore':
+      return a.state;
+  }
+}
+
+export interface Summary {
+  open: number;
+  money: number;
+  waiting: Deal[];
+  byStage: { id: StageId; title: string; count: number; sum: number }[];
+  byChannel: { id: Channel; title: string; leads: number; deals: number }[];
+  complete: number;
+  leads: number;
+  lost: { reason: string; count: number }[];
+}
+export function summary(s: State, now: number): Summary {
+  const open = s.deals.filter(isOpen);
+  const reasons = new Map<string, number>();
+  for (const d of s.deals) if (d.lost) reasons.set(d.lost, (reasons.get(d.lost) ?? 0) + 1);
+  return {
+    open: open.length,
+    money: open.reduce((t, d) => t + d.sum, 0),
+    waiting: open.filter((d) => late(d, now)).sort((a, b) => a.stageSince - b.stageSince),
+    byStage: STAGES.map(({ id, title }) => {
+      const list = s.deals.filter((d) => d.stage === id && !d.lost);
+      return { id, title, count: list.length, sum: list.reduce((t, d) => t + d.sum, 0) };
+    }),
+    byChannel: (Object.keys(CHANNELS) as Channel[]).map((id) => ({
+      id,
+      title: CHANNELS[id],
+      leads: s.leads.filter((l) => l.channel === id).length,
+      deals: s.leads.filter((l) => l.channel === id && l.status === 'sent').length,
+    })),
+    complete: s.leads.filter((l) => l.messages.filter((m) => m.from !== 'client').length === 0 && missing(l.fields).length === 0).length,
+    leads: s.leads.length,
+    lost: [...reasons].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
+  };
+}
+
+/** CSV для Excel: точка с запятой, BOM, защита от формул в тексте клиента. */
+export function toCsv(list: Deal[], now: number) {
+  const cell = (v: string | number) => {
+    const t = String(v).replace(/\u00a0/g, ' ');
+    const safe = typeof v === 'string' && /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
+    return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const rows = list.map((d) => [d.num, itemTitle(d.fields), itemDetails(d.fields), d.fields.name ?? '', d.fields.contact ?? '', d.sum, d.fields.deadline ? date(d.fields.deadline, now) : '', d.lost ? `Отказ: ${d.lost}` : stageTitle(d.stage), CHANNELS[d.channel]]);
+  return '\ufeff' + [['Номер', 'Изделие', 'Параметры', 'Клиент', 'Контакт', 'Сумма, ₽', 'Срок', 'Этап', 'Канал'], ...rows].map((r) => r.map(cell).join(';')).join('\r\n');
+}
