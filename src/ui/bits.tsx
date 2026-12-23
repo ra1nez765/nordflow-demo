@@ -1,49 +1,22 @@
 import { animate, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { productById, type ProductId } from '../engine/catalog';
+import { productById, type MaterialId, type ProductId } from '../engine/catalog';
 import { itemDetails, itemTitle } from '../engine/crm';
 import { date, rub } from '../engine/format';
 import { parse, type Fields, type Kind } from '../engine/parse';
-import armchairW from '../assets/armchair-w.webp';
-import bedW from '../assets/bed-w.webp';
-import benchW from '../assets/bench-w.webp';
-import deskW from '../assets/desk-w.webp';
-import dresserW from '../assets/dresser-w.webp';
-import shelfW from '../assets/shelf-w.webp';
-import stoolW from '../assets/stool-w.webp';
-import tableW from '../assets/table-w.webp';
-import armchair from '../assets/armchair.webp';
-import armchairS from '../assets/armchair-s.webp';
-import bed from '../assets/bed.webp';
-import bedS from '../assets/bed-s.webp';
-import bench from '../assets/bench.webp';
-import benchS from '../assets/bench-s.webp';
-import desk from '../assets/desk.webp';
-import deskS from '../assets/desk-s.webp';
-import dresser from '../assets/dresser.webp';
-import dresserS from '../assets/dresser-s.webp';
-import shelf from '../assets/shelf.webp';
-import shelfS from '../assets/shelf-s.webp';
-import stool from '../assets/stool.webp';
-import stoolS from '../assets/stool-s.webp';
-import table from '../assets/table.webp';
-import tableS from '../assets/table-s.webp';
 
-export const PIC: Record<ProductId, [string, string]> = {
-  table: [table, tableS], desk: [desk, deskS], shelf: [shelf, shelfS], armchair: [armchair, armchairS],
-  dresser: [dresser, dresserS], bench: [bench, benchS], bed: [bed, bedS], stool: [stool, stoolS],
+const FILES = import.meta.glob<string>('../assets/cut/*.webp', { eager: true, query: '?url', import: 'default' });
+/** Снимки мебели с прозрачным фоном: цвет даёт страница, порода дерева та, которую назвал клиент. */
+export const photo = (id: ProductId, wood: MaterialId = 'oak', full = false) => FILES[`../assets/cut/${id}-${wood}${full ? '' : '-t'}.webp`] ?? FILES[`../assets/cut/${id}-oak${full ? '' : '-t'}.webp`];
+/** Цвет студии: сверху темнее, к полу светлее, как на съёмке. */
+export const studioColor = (id?: ProductId) => {
+  const c = id ? productById(id).color : '#e4e4ea';
+  return `linear-gradient(color-mix(in srgb, ${c} 86%, #000), ${c} 52%, color-mix(in srgb, ${c} 92%, #fff))`;
 };
 
-export function Pic({ id, big, className = '' }: { id?: ProductId; big?: boolean; className?: string }) {
-  if (!id) return <span className={`pic pic-none ${className}`} aria-hidden="true">?</span>;
-  return <img className={`pic ${className}`} style={{ background: productById(id).color }} src={PIC[id][big ? 0 : 1]} alt="" draggable={false} decoding="async" />;
-}
-
-const WIDE: Record<ProductId, string> = { table: tableW, desk: deskW, shelf: shelfW, armchair: armchairW, dresser: dresserW, bench: benchW, bed: bedW, stool: stoolW };
-/** Широкая полоса: изделие целиком посередине, фон продолжен в обе стороны. На телефоне карточке нужен квадрат. */
-export function Strip({ id, square }: { id?: ProductId; square?: boolean }) {
-  if (!id) return <Pic />;
-  return <picture>{square && <source media="(max-width: 899px)" srcSet={PIC[id][1]} />}<img className="pic" style={{ background: productById(id).color }} src={WIDE[id]} alt="" draggable={false} decoding="async" /></picture>;
+export function Pic({ f, className = '' }: { f: Fields; className?: string }) {
+  if (!f.product) return <span className={`pic pic-none ${className}`} aria-hidden="true">?</span>;
+  return <span className={`pic ${className}`} style={{ background: studioColor(f.product) }}><img src={photo(f.product, f.material)} alt="" draggable={false} decoding="async" /></span>;
 }
 
 const PATHS = {
@@ -66,6 +39,12 @@ const PATHS = {
   flow: 'M7 6.500h7.500a3.5 3.5 0 0 1 0 7h-5a3.5 3.5 0 0 0 0 7H17M5 4.500v4M19 18.500v4',
   star: 'M12 4l2.4 5 5.5.7-4 3.8 1 5.5-4.9-2.700L7.1 19l1-5.5-4-3.8 5.5-.7L12 4Z',
   edit: 'M4.5 19.500l1-4.200L16 4.800l3.2 3.200L8.7 18.500l-4.2 1Z',
+  today: 'M5 6.5h14V20H5zM5 10.5h14M9 4v4M15 4v4M9.200 15l2 2 3.800-4',
+  shop: 'M4 20V9l5 3V9l5 3V9l6 3.500V20H4ZM9 20v-3.500M14 20v-3.500',
+  more: 'M4 7h16M4 12h16M4 17h10',
+  eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12ZM12 9.300a2.700 2.700 0 1 0 0 5.400 2.700 2.700 0 0 0 0-5.400Z',
+  turn: 'M4 12c0-2.200 3.600-4 8-4s8 1.800 8 4-3.600 4-8 4M9 13l3 3-3 3',
+  out: 'M8 16 17 7M9.500 7H17v7.500',
   retry: 'M19 8.500A8 8 0 1 0 20 13M19.5 4v4.800h-4.8',
 } as const;
 export type IconName = keyof typeof PATHS;
@@ -132,12 +111,12 @@ export function fly(root: HTMLElement, only?: Kind[]) {
     const move = ghost.animate(
       [
         { transform: 'translate(0,0) rotate(0)', opacity: 1, offset: 0 },
-        { transform: `translate(${dx * 0.45}px, ${dy * 0.35 - lift}px) rotate(${dx > 0 ? 3 : -3}deg)`, opacity: 1, offset: 0.5 },
-        { transform: `translate(${dx}px, ${dy}px) rotate(0)`, opacity: 0.15, offset: 1 },
+        { transform: `translate(${dx * 0.45}px, ${dy * 0.35 - lift}px) rotate(${dx > 0 ? 3 : -3}deg)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${dx}px, ${dy}px) rotate(0)`, opacity: 0, offset: 1 },
       ],
-      { duration: 720, delay: 160 + i * 80, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'both' },
+      { duration: 560, delay: 60 + i * 55, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'both' },
     );
-    to.animate([{ opacity: 0 }, { opacity: 0, offset: 0.85 }, { opacity: 1 }], { duration: 860, delay: 100 + i * 80, fill: 'backwards' });
+    to.animate([{ opacity: 0 }, { opacity: 0, offset: 0.85 }, { opacity: 1 }], { duration: 620, delay: 40 + i * 55, fill: 'backwards' });
     move.onfinish = () => ghost.remove();
     move.oncancel = () => ghost.remove();
   });

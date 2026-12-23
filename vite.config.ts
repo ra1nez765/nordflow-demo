@@ -19,7 +19,7 @@ const csp: Plugin = {
 };
 
 /** Шрифты и картинку первого экрана браузер начинает качать сразу, не дожидаясь скрипта. */
-const FIRST_SCREEN = [/geologica-cyrillic-600-normal-.+\.woff2$/, /golos-text-cyrillic-400-normal-.+\.woff2$/, /\/table-c-.+\.webp$/];
+const FIRST_SCREEN = [/geologica-cyrillic-600-normal-.+\.woff2$/, /golos-text-cyrillic-400-normal-.+\.woff2$/, /\/table-oak-.+\.webp$/];
 const preload: Plugin = {
   name: 'preload',
   apply: 'build',

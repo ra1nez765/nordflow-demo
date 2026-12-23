@@ -1,6 +1,7 @@
-import { materialById, productById, quote, readyBy } from './catalog';
+import { materialById, productById, quote, type MaterialId } from './catalog';
 import { date, days, rub } from './format';
 import { merge, missing, parse, type Fields, type Required } from './parse';
+import { dayStart, jobEnd, MASTERS, overdue, place, planByDeadline, resize, shift, slot, workDays, type Job } from './shop';
 
 export const STAGES = [
   { id: 'new', title: 'Новые', limit: 4 },
@@ -15,7 +16,7 @@ export const stageTitle = (id: StageId) => STAGES.find((s) => s.id === id)!.titl
 export type Channel = 'telegram' | 'site' | 'mail';
 export const CHANNELS: Record<Channel, string> = { telegram: 'Telegram', site: 'Сайт', mail: 'Почта' };
 
-export interface Message { from: 'client' | 'manager' | 'auto'; text: string; at: number }
+export interface Message { from: 'client' | 'manager' | 'auto'; text: string; at: number; /** Сделка, на предложение по которой ведёт сообщение */ offer?: string }
 export interface Lead {
   id: string;
   channel: Channel;
@@ -30,6 +31,8 @@ export interface Lead {
   reply?: string;
 }
 export interface LogEntry { at: number; text: string }
+/** Предложение клиенту: страница с изделием, ценой и сроком. Клиент сам выбирает дерево и соглашается. */
+export interface Offer { sentAt: number; seenAt?: number; acceptedAt?: number }
 export interface Deal {
   id: string;
   num: number;
@@ -42,6 +45,7 @@ export interface Deal {
   sum: number;
   senior: boolean;
   task?: { text: string; due: number };
+  offer?: Offer;
   lost?: string;
   log: LogEntry[];
 }
@@ -50,6 +54,8 @@ export interface Run { at: number; text: string; leadId?: string; tone: 'ok' | '
 export interface State {
   leads: Lead[];
   deals: Deal[];
+  /** Расписание цеха. Работа есть только у сделок на этапе «Изготовление». */
+  jobs: Job[];
   crmOnline: boolean;
   rules: Rules;
   runs: Run[];
@@ -68,6 +74,13 @@ export type Action =
   | { type: 'task'; dealId: string; task?: { text: string; due: number }; now: number }
   | { type: 'note'; dealId: string; text: string; now: number }
   | { type: 'lose'; dealId: string; reason?: string; now: number }
+  | { type: 'offer'; dealId: string; now: number }
+  | { type: 'offerSeen'; dealId: string; now: number }
+  | { type: 'offerWood'; dealId: string; material: MaterialId; now: number }
+  | { type: 'spec'; dealId: string; patch: Pick<Fields, 'material' | 'qty'>; now: number }
+  | { type: 'accept'; dealId: string; now: number }
+  | { type: 'shift'; dealId: string; master: number; start: number; now: number }
+  | { type: 'plan'; now: number }
   | { type: 'rules'; patch: Partial<Rules>; now: number }
   | { type: 'restore'; state: State };
 
@@ -79,13 +92,26 @@ export const priceOf = (f: Fields) => (f.product ? quote(f.product, f.qty ?? 1, 
 export function itemTitle(f: Fields) {
   if (!f.product) return 'Изделие не указано';
   const p = productById(f.product);
-  return (f.qty ?? 1) > 1 ? `${p.title} × ${f.qty}` : p.title;
+  return (f.qty ?? 1) > 1 ? `${p.title}\u00a0×\u00a0${f.qty}` : p.title;
 }
 export const itemDetails = (f: Fields) =>
-  [f.material && materialById(f.material).title, f.size].filter(Boolean).join(', ');
+  [f.material && materialById(f.material).title, f.size?.replace(/ /g, '\u00a0')].filter(Boolean).join(', ');
+
+/** Из чего сложилась цена. Последняя строка всегда равна сумме предыдущих. */
+export function priceLines(f: Fields): { text: string; sum: number }[] {
+  if (!f.product) return [];
+  const p = productById(f.product);
+  const qty = f.qty ?? 1;
+  const wood = materialById(f.material ?? 'oak');
+  const one = quote(f.product, 1, 'oak').price;
+  const all = quote(f.product, qty, f.material ?? 'oak').price;
+  const out = [{ text: qty > 1 ? `${p.title} из дуба, ${qty} × ${rub(one)}` : `${p.title} из дуба`, sum: one * qty }];
+  if (wood.factor !== 1) out.push({ text: `${wood.title[0].toUpperCase()}${wood.title.slice(1)}, ${wood.factor > 1 ? 'дороже' : 'дешевле'} на ${Math.round(Math.abs(wood.factor - 1) * 100)}\u00a0%`, sum: all - one * qty });
+  return [...out, { text: 'Итого', sum: all }];
+}
 
 /** Сверка заявки с прайсом и сроками. Каждая строка объясняет, на чём основана. */
-export function check(f: Fields, now: number): { ok: boolean; text: string; kind: 'budget' | 'deadline' }[] {
+export function check(f: Fields, now: number, jobs: readonly Job[] = []): { ok: boolean; text: string; kind: 'budget' | 'deadline' }[] {
   const q = priceOf(f);
   if (!q) return [];
   const out: { ok: boolean; text: string; kind: 'budget' | 'deadline' }[] = [];
@@ -94,11 +120,12 @@ export function check(f: Fields, now: number): { ok: boolean; text: string; kind
     out.push({ kind: 'budget', ok: diff >= 0, text: diff >= 0 ? `По прайсу ${rub(q.price)}, в бюджет укладываемся` : `По прайсу ${rub(q.price)}, не хватает ${rub(-diff)}` });
   }
   if (f.deadline !== undefined) {
-    const ready = readyBy(q.days, now);
+    const { start, ready } = slot(jobs, q.days, now);
+    const wait = start > dayStart(now) ? `Цех свободен с ${date(start, now)}, работы на ${days(q.days)}` : `Делаем ${days(q.days)}`;
     out.push({
       kind: 'deadline',
       ok: ready <= f.deadline,
-      text: ready <= f.deadline ? `Делаем ${days(q.days)}, успеваем` : `Делаем ${days(q.days)}, будет готово ${date(ready, now)}`,
+      text: ready <= f.deadline ? `${wait}, успеваем` : `${wait}, будет готово ${date(ready, now)}`,
     });
   }
   return out;
@@ -120,16 +147,17 @@ export function question(f: Fields) {
 }
 
 /** Черновик ответа клиенту: цена и срок из прайса, без обещаний сверх документов. */
-export function draft(f: Fields, now: number) {
+export function draft(f: Fields, now: number, jobs: readonly Job[] = []) {
   const q = priceOf(f);
   const hello = f.name ? `${f.name}, здравствуйте!` : 'Здравствуйте!';
   if (!q || !f.product) return question(f);
   const p = productById(f.product);
   const count = (f.qty ?? 1) > 1 ? `, ${f.qty} шт.` : '';
-  const lines = [`${hello} ${p.title} ${materialById(f.material ?? 'oak').of}${count}: цена от ${rub(q.price)}, изготовление ${days(q.days)} после предоплаты.`];
+  const lines = [`${hello} ${p.title} ${materialById(f.material ?? 'oak').of}${count}: цена от ${rub(q.price)}, изготовление ${days(q.days)}.`];
   if (f.deadline !== undefined) {
-    const ready = readyBy(q.days, now);
-    lines.push(ready <= f.deadline ? `К ${date(f.deadline, now)} успеваем.` : `К ${date(f.deadline, now)} не успеем: если начать сегодня, будет готово ${date(ready, now)}. Подойдёт?`);
+    const { start, ready } = slot(jobs, q.days, now);
+    const from = start > dayStart(now) ? `если начать ${date(start, now)}, когда освободится мастер` : 'если начать сегодня';
+    lines.push(ready <= f.deadline ? `К ${date(f.deadline, now)} успеваем.` : `К ${date(f.deadline, now)} не успеем: ${from}, будет готово ${date(ready, now)}. Подойдёт?`);
   }
   if (f.budget !== undefined && f.budget < q.price) {
     const ash = quote(f.product, f.qty ?? 1, 'ash').price;
@@ -152,12 +180,15 @@ export const twin = (state: State, lead: Lead) =>
 export const neighbour = (state: State, lead: Lead) => (twin(state, lead) ? undefined : ofContact(state, lead)[0]);
 
 /** Сделка стоит дольше нормы для своего этапа, пропустила задачу или обещанную дату. */
-export function late(d: Deal, now: number): string | undefined {
+export function late(d: Deal, now: number, jobs: readonly Job[] = []): string | undefined {
   if (!isOpen(d)) return undefined;
   if (d.task && d.task.due < now) return 'просрочена задача';
   if (d.stage === 'make' && d.fields.deadline !== undefined && d.fields.deadline + 24 * HOUR < now) return 'прошёл срок заказа';
+  const job = d.stage === 'make' ? jobs.find((j) => j.dealId === d.id) : undefined;
+  const over = job ? overdue(job, d.fields.deadline) : 0;
+  if (over) return `цех опаздывает на ${days(over)}`;
   const limit = STAGES.find((s) => s.id === d.stage)!.limit;
-  if (limit && now - d.stageSince > limit * HOUR) return `дольше нормы на этапе`;
+  if (limit && now - d.stageSince > limit * HOUR) return 'дольше нормы на этапе';
   return undefined;
 }
 
@@ -201,6 +232,25 @@ function createDeal(s: State, lead: Lead, now: number): State {
   return senior ? run(next, { at: now, leadId: lead.id, tone: 'info', text: `Сделка № ${deal.num} от ${rub(s.rules.seniorFrom)}, передана старшему менеджеру` }) : next;
 }
 
+/** До расчёта сделка стоит столько, сколько назвал клиент, а с этапа «Расчёт» столько, сколько по прайсу. */
+const worth = (d: Deal, f: Fields, budget?: number) => (d.stage === 'new' || d.stage === 'measure' ? budget ?? d.sum : priceOf(f)?.price ?? d.sum);
+
+/** Смена этапа. Вход в «Изготовление» занимает мастера, выход освобождает его. */
+function toStage(s: State, id: string, stage: StageId, now: number, why?: string): State {
+  const d = s.deals.find((x) => x.id === id);
+  if (!d || d.lost || d.stage === stage) return s;
+  const jobs = stage === 'make' ? place(s.jobs, id, workDays(d.fields), now) : s.jobs.filter((j) => j.dealId !== id);
+  const job = jobs.find((j) => j.dealId === id);
+  const sum = worth({ ...d, stage }, d.fields);
+  const log = [{ at: now, text: why ?? `${stageTitle(d.stage)} → ${stageTitle(stage)}${sum !== d.sum ? `, по прайсу ${rub(sum)}` : ''}` }, ...d.log];
+  if (job) log.unshift({ at: now, text: `Цех: ${MASTERS[job.master]} начнёт ${date(job.start, now)}, готово ${date(jobEnd(job), now)}` });
+  return { ...setDeal(s, id, () => ({ ...d, stage, sum, stageSince: now, log })), jobs };
+}
+/** После правки заказа работа в цехе снова совпадает с ним: появляется, если не было, или меняет длину. */
+const rejob = (s: State, d: Deal, f: Fields, now: number): Job[] =>
+  d.stage !== 'make' || d.lost ? s.jobs : s.jobs.some((j) => j.dealId === d.id) ? resize(s.jobs, d.id, workDays(f), now) : place(s.jobs, d.id, workDays(f), now);
+const offerPrice = (d: Deal) => priceOf(d.fields)?.price ?? d.sum;
+
 /** Отправка в CRM. Номер заявки служит ключом: сколько ни повторяй, сделка будет одна. */
 function deliver(s: State, id: string, now: number, separate = false): State {
   const lead = s.leads.find((l) => l.id === id);
@@ -213,11 +263,12 @@ function deliver(s: State, id: string, now: number, separate = false): State {
   if (same) {
     let next = setDeal(s, same.id, (d) => {
       const fields = merge(d.fields, lead.fields);
-      const sum = lead.fields.budget ?? d.sum;
+      const sum = worth(d, fields, lead.fields.budget);
       const senior = d.senior || (s.rules.senior && sum >= s.rules.seniorFrom);
       const log = [{ at: now, text: `Клиент написал снова (${CHANNELS[lead.channel]}), данные дополнены` }, ...d.log];
       return { ...d, fields, sum, senior, log: senior && !d.senior ? [{ at: now, text: `Сумма от ${rub(s.rules.seniorFrom)}, передана старшему менеджеру` }, ...log] : log };
     });
+    next = { ...next, jobs: rejob(next, same, next.deals.find((d) => d.id === same.id)!.fields, now) };
     next = setLead(next, id, (l) => ({ ...l, status: 'sent', dealId: same.id }));
     return run(next, { at: now, leadId: id, tone: 'info', text: `Контакт уже есть в сделке № ${same.num}, вторую не создаём` });
   }
@@ -245,8 +296,8 @@ export function reduce(s: State, a: Action): State {
       if (!deal) return next;
       // Сделка уже в работе: пустые поля заполняем, остальное меняет менеджер. Само сообщение видно в истории.
       const fields = merge(parse(a.text, a.now).fields, deal.fields);
-      const sum = deal.fields.budget === undefined && fields.budget !== undefined ? fields.budget : deal.sum;
-      return run(setDeal(next, deal.id, (d) => ({ ...d, fields, sum, log: [{ at: a.now, text: `Клиент написал: ${a.text.trim()}` }, ...d.log] })), { at: a.now, leadId: a.leadId, tone: 'info', text: `Новое сообщение по сделке № ${deal.num}` });
+      const sum = worth(deal, fields, deal.fields.budget === undefined ? fields.budget : undefined);
+      return run(setDeal({ ...next, jobs: rejob(next, deal, fields, a.now) }, deal.id, (d) => ({ ...d, fields, sum, log: [{ at: a.now, text: `Клиент написал: ${a.text.trim()}` }, ...d.log] })), { at: a.now, leadId: a.leadId, tone: 'info', text: `Новое сообщение по сделке № ${deal.num}` });
     }
     case 'say':
       return a.text.trim() ? setLead(s, a.leadId, (l) => ({ ...l, messages: [...l.messages, { from: 'manager', text: a.text.trim(), at: a.now }] })) : s;
@@ -267,9 +318,7 @@ export function reduce(s: State, a: Action): State {
       return next;
     }
     case 'move':
-      return setDeal(s, a.dealId, (d) =>
-        d.stage === a.stage || d.lost ? d : { ...d, stage: a.stage, stageSince: a.now, log: [{ at: a.now, text: `${stageTitle(d.stage)} → ${stageTitle(a.stage)}` }, ...d.log] },
-      );
+      return toStage(s, a.dealId, a.stage, a.now);
     case 'task':
       return setDeal(s, a.dealId, (d) => ({
         ...d,
@@ -278,8 +327,56 @@ export function reduce(s: State, a: Action): State {
       }));
     case 'note':
       return a.text.trim() ? setDeal(s, a.dealId, (d) => ({ ...d, log: [{ at: a.now, text: a.text.trim() }, ...d.log] })) : s;
-    case 'lose':
-      return setDeal(s, a.dealId, (d) => ({ ...d, lost: a.reason, log: [{ at: a.now, text: a.reason ? `Отказ: ${a.reason}` : 'Сделка возвращена в работу' }, ...d.log] }));
+    case 'offer': {
+      const d = s.deals.find((x) => x.id === a.dealId);
+      if (!d || !isOpen(d) || d.stage === 'make' || !d.fields.product || d.offer) return s;
+      const sum = offerPrice(d);
+      let next = d.stage === 'quote' ? s : toStage(s, d.id, 'quote', a.now);
+      next = setDeal(next, d.id, (x) => ({ ...x, sum, stageSince: a.now, offer: { sentAt: a.now }, log: [{ at: a.now, text: `Клиенту отправлено предложение на ${rub(sum)}` }, ...x.log] }));
+      next = setLead(next, d.leadId, (l) => ({ ...l, messages: [...l.messages, { from: 'manager', text: `${l.fields.name ? `${l.fields.name}, п` : 'П'}редложение готово: ${itemTitle(d.fields).toLowerCase()}, ${rub(sum)}. На странице можно выбрать дерево и согласиться.`, at: a.now, offer: d.id }] }));
+      return run(next, { at: a.now, leadId: d.leadId, tone: 'info', text: `Отправлено предложение по сделке № ${d.num}` });
+    }
+    case 'offerSeen':
+      return setDeal(s, a.dealId, (d) => (d.offer && !d.offer.seenAt ? { ...d, offer: { ...d.offer, seenAt: a.now }, log: [{ at: a.now, text: 'Клиент открыл предложение' }, ...d.log] } : d));
+    case 'offerWood':
+      return setDeal(s, a.dealId, (d) => {
+        if (!d.offer || d.offer.acceptedAt || !isOpen(d) || d.stage === 'make' || (d.fields.material ?? 'oak') === a.material) return d;
+        const next = { ...d, fields: { ...d.fields, material: a.material } };
+        return { ...next, sum: offerPrice(next), log: [{ at: a.now, text: `Клиент выбрал ${materialById(a.material).title}, ${rub(offerPrice(next))}` }, ...d.log] };
+      });
+    case 'spec':
+      // Менеджер примеряет дерево и количество. После согласия клиента или начала работы заказ уже не меняем.
+      return setDeal(s, a.dealId, (d) => {
+        if (!d.fields.product || !isOpen(d) || d.stage === 'make' || d.offer?.acceptedAt) return d;
+        const fields = { ...d.fields, ...a.patch, qty: Math.min(99, Math.max(1, Math.round(a.patch.qty ?? d.fields.qty ?? 1) || 1)) };
+        if (fields.qty === (d.fields.qty ?? 1) && fields.material === d.fields.material) return d;
+        const next = { ...d, fields };
+        return { ...next, sum: offerPrice(next), log: [{ at: a.now, text: `Новый расчёт: ${itemTitle(fields).toLowerCase()}, ${materialById(fields.material ?? 'oak').title}, ${rub(offerPrice(next))}` }, ...d.log] };
+      });
+    case 'accept': {
+      const d = s.deals.find((x) => x.id === a.dealId);
+      if (!d?.offer || d.offer.acceptedAt || !isOpen(d) || d.stage === 'make') return s;
+      const next = toStage(setDeal(s, d.id, (x) => ({ ...x, sum: offerPrice(x), task: undefined, offer: { ...x.offer!, acceptedAt: a.now } })), d.id, 'make', a.now, `Клиент согласился, ${rub(offerPrice(d))}`);
+      return run(next, { at: a.now, leadId: d.leadId, tone: 'ok', text: `Клиент согласовал сделку № ${d.num}, заказ встал в расписание цеха` });
+    }
+    case 'shift': {
+      const jobs = shift(s.jobs, a.dealId, a.master, a.start, a.now);
+      const was = s.jobs.find((j) => j.dealId === a.dealId);
+      const job = jobs.find((j) => j.dealId === a.dealId);
+      if (!was || !job || (was.master === job.master && was.start === job.start)) return s;
+      return { ...setDeal(s, a.dealId, (d) => ({ ...d, log: [{ at: a.now, text: `Цех: ${MASTERS[job.master]} начнёт ${date(job.start, a.now)}, готово ${date(jobEnd(job), a.now)}` }, ...d.log] })), jobs };
+    }
+    case 'plan': {
+      const jobs = planByDeadline(s.jobs, (id) => s.deals.find((d) => d.id === id)?.fields.deadline, a.now);
+      const moved = jobs.filter((j) => { const was = s.jobs.find((x) => x.dealId === j.dealId); return was?.start !== j.start || was?.master !== j.master; }).length;
+      return moved ? run({ ...s, jobs }, { at: a.now, tone: 'ok', text: `Расписание цеха собрано по срокам, переставлено заказов: ${moved}` }) : s;
+    }
+    case 'lose': {
+      const d = s.deals.find((x) => x.id === a.dealId);
+      if (!d) return s;
+      const jobs = !a.reason && d.stage === 'make' ? place(s.jobs, d.id, workDays(d.fields), a.now) : s.jobs.filter((j) => j.dealId !== a.dealId);
+      return setDeal({ ...s, jobs }, a.dealId, (d) => ({ ...d, lost: a.reason, log: [{ at: a.now, text: a.reason ? `Отказ: ${a.reason}` : 'Сделка возвращена в работу' }, ...d.log] }));
+    }
     case 'rules':
       return { ...s, rules: { ...s.rules, ...a.patch } };
     case 'restore':
@@ -304,7 +401,7 @@ export function summary(s: State, now: number): Summary {
   return {
     open: open.length,
     money: open.reduce((t, d) => t + d.sum, 0),
-    waiting: open.filter((d) => late(d, now)).sort((a, b) => a.stageSince - b.stageSince),
+    waiting: open.filter((d) => late(d, now, s.jobs)).sort((a, b) => a.stageSince - b.stageSince),
     byStage: STAGES.map(({ id, title }) => {
       const list = s.deals.filter((d) => d.stage === id && !d.lost);
       return { id, title, count: list.length, sum: list.reduce((t, d) => t + d.sum, 0) };
@@ -318,6 +415,21 @@ export function summary(s: State, now: number): Summary {
     complete: s.leads.filter((l) => l.messages.filter((m) => m.from !== 'client').length === 0 && missing(l.fields).length === 0).length,
     leads: s.leads.length,
     lost: [...reasons].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
+  };
+}
+
+/** Что именно уходит в CRM. Номер заявки едет ключом повтора: второй такой же запрос сделку не создаст. */
+export function payload(l: Lead) {
+  const f = l.fields;
+  return {
+    headers: { 'Idempotency-Key': l.id },
+    body: {
+      channel: l.channel,
+      client: { name: f.name ?? null, contact: f.contact ?? null },
+      item: { product: f.product ?? null, qty: f.product ? (f.qty ?? 1) : null, material: f.material ?? null, size: f.size ?? null },
+      budget: f.budget ?? null,
+      deadline: f.deadline === undefined ? null : new Date(f.deadline - new Date(f.deadline).getTimezoneOffset() * 60000).toISOString().slice(0, 10),
+    },
   };
 }
 

@@ -35,7 +35,6 @@ export const MATERIALS: { id: MaterialId; title: string; of: string; factor: num
 export const productById = (id: ProductId) => PRODUCTS.find((p) => p.id === id)!;
 export const materialById = (id: MaterialId) => MATERIALS.find((m) => m.id === id)!;
 
-const DAY = 86_400_000;
 /** Каждое следующее изделие в партии добавляет к сроку три дня. */
 export const EXTRA_DAYS = 3;
 
@@ -43,11 +42,4 @@ export function quote(id: ProductId, qty = 1, material: MaterialId = 'oak') {
   const p = productById(id);
   const price = Math.round((p.price * materialById(material).factor * qty) / 500) * 500;
   return { price, days: p.days + (qty - 1) * EXTRA_DAYS };
-}
-
-/** Самый ранний день готовности, начало суток по местному времени. */
-export function readyBy(days: number, now: number) {
-  const d = new Date(now + days * DAY);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
 }

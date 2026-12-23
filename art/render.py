@@ -5,7 +5,9 @@ from mathutils import Vector
 args = sys.argv[sys.argv.index("--") + 1:]
 OUT, SIZE, SAMPLES = args[0], int(args[1]), int(args[2])
 ONLY = args[3].split(",") if len(args) > 3 and args[3] != "all" else None
-SHIFT = float(args[4]) if len(args) > 4 else 0  # raises the object to leave room for the card under it
+WOOD = args[4] if len(args) > 4 else "oak"
+CUT = len(args) > 5 and args[5] == "cut"  # transparent picture: the object with its shadow, the backdrop colour comes from CSS
+SHIFT = 0
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -116,14 +118,16 @@ def cushion(c, s, m, soft=0.07, rot=(0, 0, 0)):
     return box(c, s, m, soft, rot, 10)
 
 
+TONES = {"oak": ("#D9AE78", "#B98247"), "walnut": ("#8A5A3A", "#5A3521"), "ash": ("#EAD9BC", "#CDB38A")}
+
+
 def oak(axis="x"):
+    """The wood the client asked for. All products are made of the same three species."""
     sc = {"x": (0.5, 7, 7), "y": (7, 0.5, 7), "z": (7, 7, 0.5)}[axis]
-    return mat("oak" + axis, "#D9AE78", 0.42, wood=("#B98247", sc))
+    return mat("wood" + axis, TONES[WOOD][0], 0.42, wood=(TONES[WOOD][1], sc))
 
 
-def walnut(axis="x"):
-    sc = {"x": (0.5, 7, 7), "y": (7, 0.5, 7), "z": (7, 7, 0.5)}[axis]
-    return mat("walnut" + axis, "#8A5A3A", 0.4, wood=("#5A3521", sc))
+walnut = oak
 
 
 def table():
@@ -267,6 +271,10 @@ for name, (build, bgc, az, el) in SET.items():
     me.from_pydata(vs, [], fs)
     sweep = bpy.data.objects.new("sweep", me)
     s.collection.objects.link(sweep)
+    if CUT:
+        s.render.film_transparent = True
+        s.render.image_settings.color_mode = "RGBA"
+        sweep.is_shadow_catcher = True
     me.materials.append(mat("bg", bgc, 0.95))
     for p in me.polygons:
         p.use_smooth = True

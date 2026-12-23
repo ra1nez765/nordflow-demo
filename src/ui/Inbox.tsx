@@ -1,11 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MATERIALS, PRODUCTS, type MaterialId, type ProductId } from '../engine/catalog';
-import { CHANNELS, check, draft, itemTitle, neighbour, question, twin, type Lead } from '../engine/crm';
-import { ago, time } from '../engine/format';
+import { CHANNELS, check, draft, itemTitle, neighbour, priceLines, question, twin, type Lead } from '../engine/crm';
+import { ask as fromDocs } from '../engine/knowledge';
+import { ago, rub, time } from '../engine/format';
 import { missing, type Fields, type Kind } from '../engine/parse';
 import { gaps } from './App';
 import { Button, fieldText, fly, Icon, KIND_TITLE, Marked, Pic } from './bits';
+import { Stage } from './Stage';
 import { go, useMedia, useStore } from './store';
 
 const ROWS: Kind[] = ['product', 'material', 'size', 'budget', 'deadline', 'name', 'contact'];
@@ -43,7 +45,7 @@ export function Inbox({ id }: { id?: string }) {
               {leads.map((l, i) => (
                 <motion.li key={l.id} data-group={i === 0 && l.status !== 'sent' ? 'Ждут решения' : l.status === 'sent' && leads[i - 1]?.status !== 'sent' ? 'Уже в сделках' : undefined} layout="position" initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
                   <a href={`#/inbox/${l.id}`} aria-current={l.id === lead?.id ? 'true' : undefined}>
-                    <Pic id={l.fields.product} />
+                    <Pic f={l.fields} />
                     <span className="t-main">
                       <span className="t-top"><b>{l.fields.name ?? l.fields.contact ?? 'Без имени'}</b><time>{ago(l.messages.at(-1)!.at, now)}</time></span>
                       <span className="t-text">{l.messages.filter((m) => m.from === 'client').at(-1)?.text}</span>
@@ -62,11 +64,23 @@ export function Inbox({ id }: { id?: string }) {
 }
 
 function Thread({ lead, narrow }: { lead: Lead; narrow: boolean }) {
-  const { s, now, act, toast, typing, setTyping } = useStore();
+  const { s, now, act, toast, typing, compose, setCompose } = useStore();
+  const [bill, setBill] = useState(false);
   const [hot, setHot] = useState<Kind | null>(null);
   const [edit, setEdit] = useState(false);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(compose?.leadId === lead.id ? compose.text : '');
   const root = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const [slip, setSlip] = useState(360);
+  // Предмет занимает всё место над карточкой, какой бы высоты она ни была
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    const see = new ResizeObserver(() => setSlip(el.offsetHeight));
+    see.observe(el);
+    setSlip(el.offsetHeight);
+    return () => see.disconnect();
+  }, []);
   const end = useRef<HTMLDivElement>(null);
   const clientCount = lead.messages.filter((m) => m.from === 'client').length;
 
@@ -82,26 +96,16 @@ function Thread({ lead, narrow }: { lead: Lead; narrow: boolean }) {
     count.current = lead.messages.length;
   }, [lead.messages.length, typing]);
 
-  // Вымышленный клиент отвечает на уточнение через пару секунд
-  useEffect(() => {
-    if (lead.status !== 'asked' || !lead.reply) return;
-    const a = setTimeout(() => setTyping(lead.id), 700);
-    const b = setTimeout(() => {
-      setTyping(null);
-      act({ type: 'client', leadId: lead.id, text: lead.reply! });
-    }, 2600);
-    return () => {
-      clearTimeout(a);
-      clearTimeout(b);
-      setTyping(null);
-    };
-  }, [lead.id, lead.status, lead.reply, act, setTyping]);
+  useEffect(() => { if (compose) setCompose(null); }, [compose, setCompose]);
 
   const need = missing(lead.fields);
   const same = lead.status === 'new' && s.rules.dedupe ? twin(s, lead) : undefined;
   const other = lead.status === 'new' && s.rules.dedupe ? neighbour(s, lead) : undefined;
-  const checks = check(lead.fields, now);
+  const checks = check(lead.fields, now, s.jobs);
   const ask = question(lead.fields);
+  const last = lead.messages.filter((m) => m.from === 'client').at(-1)!.text;
+  const asked = last.split(/(?<=[.!?])\s/).find((x) => x.includes('?'));
+  const quote = asked ? fromDocs(asked) : null;
   const send = (separate = false) => {
     act({ type: 'send', leadId: lead.id, separate });
     if (!s.crmOnline) toast({ text: 'CRM не отвечает. Заявка сохранена и уйдёт сама.' });
@@ -128,7 +132,7 @@ function Thread({ lead, narrow }: { lead: Lead; narrow: boolean }) {
         <div className="messages">
           {lead.messages.map((m, i) => (
             <motion.div key={i} className={`msg msg-${m.from}`} initial={i ? { opacity: 0, y: 14 } : false} animate={{ opacity: 1, y: 0 }}>
-              <p>{m.from === 'client' ? <Marked text={m.text} at={m.at} hot={hot} onHot={setHot} /> : m.text}</p>
+              <p>{m.from === 'client' ? <Marked text={m.text} at={m.at} hot={hot} onHot={setHot} /> : m.text}{m.offer && <a className="btn btn-light" href={`#/offer/${m.offer}`}>Открыть глазами клиента <Icon name="eye" size={18} /></a>}</p>
               <small>{m.from === 'auto' ? 'Отправлено правилом, ' : ''}{time(m.at)}</small>
             </motion.div>
           ))}
@@ -139,15 +143,15 @@ function Thread({ lead, narrow }: { lead: Lead; narrow: boolean }) {
           <label className="sr" htmlFor="reply">Ответ клиенту</label>
           <textarea id="reply" rows={text.length > 90 ? 4 : 2} value={text} onChange={(e) => setText(e.target.value)} placeholder={asClient ? 'Ответьте за клиента, например: до 90 тысяч, к 1 марта' : 'Ответ клиенту'} />
           <div className="row">
-            {!asClient && <Button kind="quiet" icon="edit" onClick={() => setText(draft(lead.fields, now))}>Черновик по прайсу</Button>}
+            {!asClient && <Button kind="quiet" icon="edit" onClick={() => setText(draft(lead.fields, now, s.jobs))}>Черновик по прайсу</Button>}
+            {!asClient && quote && <Button kind="quiet" icon="book" title={quote.text} onClick={() => setText((v) => `${v ? `${v} ` : ''}${quote.text}`)}>Ответ из документов</Button>}
             <Button type="submit" disabled={!text.trim()}>{asClient ? 'Ответить за клиента' : 'Отправить'}</Button>
           </div>
         </form>
       </section>
 
-      <aside className="request" aria-label="Заявка">
-        <div className="request-pic"><Pic id={lead.fields.product} big /></div>
-        <div className="request-body">
+      <Stage f={lead.fields} className="request" pad={narrow ? { t: 14, b: 30, l: 14, r: 14 } : { t: 22, b: slip + 34, l: 18, r: 18 }}>
+        <div className="request-body" ref={card} role="group" aria-label="Заявка">
           <div className="request-head">
             <h2>{itemTitle(lead.fields)}</h2>
             {lead.status !== 'sent' && <Button kind="quiet" onClick={() => setEdit((v) => !v)}>{edit ? 'Готово' : 'Исправить'}</Button>}
@@ -167,7 +171,8 @@ function Thread({ lead, narrow }: { lead: Lead; narrow: boolean }) {
               })}
             </dl>
           )}
-          {checks.map((c) => <p key={c.kind} className={`check ${c.ok ? 'ok' : 'bad'}`}><Icon name={c.ok ? 'check' : 'warn'} size={18} />{c.text}</p>)}
+          {checks.map((c) => <p key={c.kind} className={`check ${c.ok ? 'ok' : 'bad'}`}><Icon name={c.ok ? 'check' : 'warn'} size={18} /><span>{c.text}{c.kind === 'budget' && <> <button type="button" className="link" aria-expanded={bill} onClick={() => setBill((v) => !v)}>{bill ? 'Свернуть' : 'Из чего цена'}</button></>}</span></p>)}
+          {bill && <Bill f={lead.fields} />}
           {same && <p className="check info"><Icon name="retry" size={18} />Контакт уже есть в сделке № {same.num}. Данные добавятся в неё.</p>}
           {other && <p className="check info"><Icon name="retry" size={18} />У клиента уже есть сделка № {other.num}, но изделие другое. Создастся новая.</p>}
           <div className="request-actions">
@@ -184,8 +189,17 @@ function Thread({ lead, narrow }: { lead: Lead; narrow: boolean }) {
             )}
           </div>
         </div>
-      </aside>
+      </Stage>
     </div>
+  );
+}
+
+export function Bill({ f }: { f: Fields }) {
+  return (
+    <motion.dl className="bill" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
+      {priceLines(f).map((l) => <div key={l.text}><dt>{l.text}</dt><dd className="num">{l.sum > 0 ? '' : '−'}{rub(Math.abs(l.sum))}</dd></div>)}
+      {f.size && <p>Цена за обычный размер. Точную назовём после замера.</p>}
+    </motion.dl>
   );
 }
 

@@ -1,28 +1,19 @@
-import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { productById } from '../engine/catalog';
 import { check, reduce } from '../engine/crm';
 import { missing, parse, type Kind } from '../engine/parse';
 import { EXAMPLES, seed } from '../engine/seed';
 import { gaps, Logo } from './App';
 import { Button, fieldText, fly, Icon, KIND_TITLE, Marked } from './bits';
-import { go, newLeadId, useStore } from './store';
-import tableC from '../assets/table-c.webp';
-import deskC from '../assets/desk-c.webp';
-import shelfC from '../assets/shelf-c.webp';
-import armchairC from '../assets/armchair-c.webp';
-import dresserC from '../assets/dresser-c.webp';
-import benchC from '../assets/bench-c.webp';
-import bedC from '../assets/bed-c.webp';
-import stoolC from '../assets/stool-c.webp';
-import floor from '../floor.json';
+import { Stage } from './Stage';
+import { go, newLeadId, useMedia, useStore } from './store';
+import cabinet from '../assets/cabinet.webp';
 import tests from '../tests.json';
-
-const STAGE = { table: tableC, desk: deskC, shelf: shelfC, armchair: armchairC, dresser: dresserC, bench: benchC, bed: bedC, stool: stoolC };
 
 const ROWS: Kind[] = ['product', 'material', 'size', 'budget', 'deadline', 'name', 'contact'];
 export const TELEGRAM = 'https://t.me/bemanex';
 const REPO = 'https://github.com/ra1nez765/nordflow-demo';
+const CABINET = 'https://ra1nez765.github.io/order-cabinet/';
 
 export function Cover({ onTour }: { onTour: () => void }) {
   const { act, s } = useStore();
@@ -59,7 +50,19 @@ export function Cover({ onTour }: { onTour: () => void }) {
     if (added.length && root.current) fly(root.current, added);
   }, [marks]);
 
-  const checks = check(fields, at);
+  const phone = useMedia('(max-width: 899px)');
+  // Пока изделие не названо, сцена помнит прошлое: цвет меняется вместе со словом, а не гаснет
+  const [last, setLast] = useState<typeof fields>({ product: 'table' });
+  useEffect(() => { if (fields.product) setLast(fields); }, [fields]);
+  const item = fields.product ? fields : { product: last.product };
+  const slip = useRef<HTMLDivElement>(null);
+  const [low, setLow] = useState(210);
+  useLayoutEffect(() => {
+    const see = new ResizeObserver(() => setLow(slip.current!.offsetHeight));
+    see.observe(slip.current!);
+    return () => see.disconnect();
+  }, []);
+  const checks = check(fields, at, s.jobs);
   const need = missing(fields);
   const stop = () => {
     if (typing) {
@@ -90,40 +93,34 @@ export function Cover({ onTour }: { onTour: () => void }) {
 
   return (
     <div className="cover">
-      <header className="cover-bar">
-        <Logo />
-        <nav>
-          <a href="#/deals">Рабочее место</a>
-          <a className="wide" href={REPO} target="_blank" rel="noreferrer">Код и тесты</a>
-          <a className="btn btn-main" href={TELEGRAM} target="_blank" rel="noreferrer"><span>Написать<span className="wide"> автору</span></span></a>
-        </nav>
-      </header>
-
-      <section className="hero" ref={root}>
+      <section style={{ "--low": `${low + 20}px` } as React.CSSProperties} className={`hero ${productById(item.product!).dark ? 'is-dark' : ''}`} ref={root}>
+        <Stage f={item} pad={phone ? { t: 10, b: 10, l: 6, r: 6 } : { t: 92, b: low + 44, l: 0, r: 0 }} className="hero-stage" />
+        <header className="cover-bar">
+          <Logo />
+          <nav>
+            <a href="#/today">Рабочее место</a>
+            <a className="wide" href="#other">Другая работа</a>
+            <a className="wide" href={REPO} target="_blank" rel="noreferrer">Код</a>
+            <a className="btn btn-main" href={TELEGRAM} target="_blank" rel="noreferrer"><span>Написать<span className="wide"> автору</span></span></a>
+          </nav>
+        </header>
         <div className="hero-text">
-          <h1><span>Клиент пишет как умеет.</span> <span>Менеджер получает готовую заявку</span></h1>
-          <p className="lead">Напишите в мебельную мастерскую своими словами. Система найдёт изделие, бюджет, срок и контакт и сверит их с прайсом.</p>
+          <h1><span>Клиент пишет как умеет.</span> <span>Система собирает заказ</span></h1>
           <div className={`letter ${typing ? 'is-typing' : ''}`}>
+            <p className="letter-hint">Напишите в мебельную мастерскую. Попробуйте «из ореха» или «240 на 100».</p>
             <div className="letter-in">
               <div className="letter-ink" aria-hidden="true"><Marked text={text} at={at} instant />{'\u200b'}</div>
               <textarea aria-label="Сообщение клиента" value={text} spellCheck={false} maxLength={400} placeholder="Например: нужен стол из дуба, до 90 тысяч, к концу февраля" onPointerDown={stop} onKeyDown={stop} onChange={(e) => { setTyping(false); setText(e.target.value); }} />
             </div>
-          </div>
-          <div className="hero-actions">
-            <Button kind="main" onClick={send} disabled={!text.trim() || typing}>
-              {need.length ? 'Открыть заявку' : 'Отправить в\u00a0CRM'} <Icon name="arrow" />
-            </Button>
-            <Button kind="quiet" onClick={another} disabled={typing}>Другой пример</Button>
+            <div className="hero-actions">
+              <Button kind="main" onClick={send} disabled={!text.trim() || typing}>
+                {need.length ? 'Открыть заявку' : 'Отправить в\u00a0CRM'} <Icon name="arrow" />
+              </Button>
+              <Button kind="quiet" onClick={another} disabled={typing}>Другой пример</Button>
+            </div>
           </div>
         </div>
-
-        <div className="hero-stage" style={{ background: fields.product ? floor[fields.product] : '#e8e8ec' }}>
-          <AnimatePresence initial={false}>
-            {fields.product && (
-              <motion.img key={fields.product} src={STAGE[fields.product]} alt={productById(fields.product).title} initial={{ clipPath: 'inset(100% 0 0 0)', scale: 1.08 }} animate={{ clipPath: 'inset(0% 0 0 0)', scale: 1 }} exit={{ opacity: 0.999 }} transition={{ duration: 0.8, ease: [0.7, 0, 0.15, 1] }} />
-            )}
-          </AnimatePresence>
-          <div className="slip" aria-live="off">
+          <div className="slip" ref={slip}>
             <dl>
               {ROWS.map((k) => {
                 const v = fieldText(fields, k, at);
@@ -141,27 +138,38 @@ export function Cover({ onTour }: { onTour: () => void }) {
               )) : <p className="mute">{need.length ? `Не хватает: ${gaps(fields)}` : 'Данных достаточно'}</p>}
             </div>
           </div>
-        </div>
       </section>
 
       <Breaks />
 
       <section className="made">
-        <h2>Что внутри и где границы</h2>
+        <h2>Одна система от письма до готовой мебели</h2>
         <div className="made-cols">
           <div>
-            <h3>Одна система</h3>
-            <p>Входящие, сделки, база знаний, сводка и правила работают на общих данных. Перенесите сделку на доске, и сводка пересчитается.</p>
+            <h3>Всё связано</h3>
+            <p>Клиент согласился на своей странице, и заказ сам встал в расписание цеха. Мастера заняты, и новым клиентам система уже называет другую дату.</p>
             <Button icon="play" onClick={onTour}>Показать за минуту</Button>
           </div>
           <div>
-            <h3>Проверено кодом</h3>
-            <p>{tests.total} автотестов: разбор сумм, дат и телефонов, повторная отправка, сбой CRM, поиск по документам. Они запускаются перед каждой публикацией.</p>
-            <a className="btn btn-plain" href={REPO} target="_blank" rel="noreferrer">Посмотреть на GitHub <Icon name="arrow" size={18} /></a>
+            <h3>Проверено тестами</h3>
+            <p>{tests.total} автотестов: разбор сумм и дат, повторная отправка, сбой CRM, расписание. Один из них сам нажимает 18 000 случайных действий и ищет противоречия.</p>
+            <a className="btn btn-plain" href={REPO} target="_blank" rel="noreferrer">Посмотреть на GitHub <Icon name="out" size={18} /></a>
           </div>
           <div>
             <h3>Чего здесь нет</h3>
             <p>Это демо в браузере: сообщения никуда не уходят, а текст разбирают правила, без языковой модели. Правила понимают не всё, поэтому последнее слово за менеджером.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="other" id="other">
+        <a href={CABINET} target="_blank" rel="noreferrer" className="other-pic" aria-label="Открыть «Кабинет покупателя»"><img src={cabinet} alt="Кабинет покупателя: заказ показан трубопроводом из деталей" loading="lazy" /></a>
+        <div>
+          <h2>Кабинет покупателя</h2>
+          <p>Тестовое задание со сроком в одни сутки. Покупатель видит, что происходит с его заявкой: каждая позиция заказа стала деталью трубопровода, и линия собирается вместе с заказом.</p>
+          <div className="row">
+            <a className="btn btn-main" href={CABINET} target="_blank" rel="noreferrer">Открыть работу <Icon name="out" size={18} /></a>
+            <a className="btn btn-plain" href="https://github.com/ra1nez765/order-cabinet" target="_blank" rel="noreferrer">Код и описание</a>
           </div>
         </div>
       </section>

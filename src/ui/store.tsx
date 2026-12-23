@@ -1,15 +1,16 @@
+import { flushSync } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { reduce, type Action, type State } from '../engine/crm';
 import { INCOMING, seed } from '../engine/seed';
 
-const KEY = 'nordflow-2';
+const KEY = 'nordflow-3';
 
 function load(): State {
   try {
     const raw = sessionStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as State;
-      if (Array.isArray(s.leads) && Array.isArray(s.deals) && s.rules) return s;
+      if (Array.isArray(s.leads) && Array.isArray(s.deals) && Array.isArray(s.jobs) && s.rules) return s;
     }
   } catch {
     /* хранилище недоступно или повреждено: начинаем с чистых данных */
@@ -20,13 +21,13 @@ function load(): State {
 type Dist<T> = T extends unknown ? Omit<T, 'now'> : never;
 export type Do = Dist<Exclude<Action, { type: 'restore' }>>;
 
-export interface Toast { id: number; text: string; undo?: State; link?: { label: string; to: string } }
+export interface Toast { id: number; on: string; text: string; undo?: State; link?: { label: string; to: string } }
 
 interface Store {
   s: State;
   now: number;
   act: (a: Do) => void;
-  toast: (t: Omit<Toast, 'id'>) => void;
+  toast: (t: Omit<Toast, 'id' | 'on'>) => void;
   toasts: Toast[];
   undo: (t: Toast) => void;
   dismiss: (id: number) => void;
@@ -35,6 +36,9 @@ interface Store {
   /** Клиент сейчас «печатает» в этой переписке */
   typing: string | null;
   setTyping: (id: string | null) => void;
+  /** Текст, который ждёт менеджера в поле ответа этой заявки */
+  compose: { leadId: string; text: string } | null;
+  setCompose: (c: { leadId: string; text: string } | null) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -49,6 +53,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(Date.now);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [typing, setTyping] = useState<string | null>(null);
+  const [compose, setCompose] = useState<{ leadId: string; text: string } | null>(null);
   const seq = useRef(0);
 
   useEffect(() => {
@@ -67,12 +72,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const t = Date.now();
     setNow(t);
     dispatch({ ...a, now: t } as Action);
+    // Отмена возвращает прежнее состояние целиком, поэтому после нового действия она уже небезопасна
+    setToasts((l) => (l.some((x) => x.undo) ? l.filter((x) => !x.undo) : l));
   }, []);
   const dismiss = useCallback((id: number) => setToasts((l) => l.filter((x) => x.id !== id)), []);
-  const toast = useCallback((t: Omit<Toast, 'id'>) => {
+  const toast = useCallback((t: Omit<Toast, 'id' | 'on'>) => {
     const id = ++toastId;
-    setToasts((l) => [...l.slice(-1), { ...t, id }]);
-    setTimeout(() => dismiss(id), 6000);
+    // Одно уведомление за раз: стопка закрывала бы кнопки на телефоне
+    setToasts([{ ...t, id, on: location.hash }]);
+    setTimeout(() => dismiss(id), innerWidth < 900 ? 4500 : 6000);
   }, [dismiss]);
   const undo = useCallback((t: Toast) => {
     if (t.undo) dispatch({ type: 'restore', state: t.undo });
@@ -92,18 +100,53 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ s, now, act, toast, toasts, undo, dismiss, incoming, reset, typing, setTyping }),
-    [s, now, act, toast, toasts, undo, dismiss, incoming, reset, typing],
+    () => ({ s, now, act, toast, toasts, undo, dismiss, incoming, reset, typing, setTyping, compose, setCompose }),
+    [s, now, act, toast, toasts, undo, dismiss, incoming, reset, typing, compose],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-/** Адрес вида #/deals/d-n3 */
+/** Какой элемент превратится в сцену: картинка, по которой нажали, или сцена прежнего экрана. */
+let origin: HTMLElement | null = null;
+addEventListener('click', (e) => {
+  origin = (e.target as Element).closest?.('a, button, tr, article')?.querySelector<HTMLElement>('[data-morph]') ?? null;
+}, true);
+
+/** Проверочный WebKit падал, когда снимал экран с внутренней прокруткой. Поэтому в Safari новый экран просто мягко появляется. */
+const WEBKIT = /AppleWebKit/.test(navigator.userAgent) && !/Chrom|Edg|Android/.test(navigator.userAgent);
+
+/** Адрес вида #/deals/d-n3. Экраны сменяются через View Transitions: картинка сделки разворачивается в сцену и обратно. */
 export function useRoute() {
   const read = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   const [route, setRoute] = useState(read);
+  const was = useRef(route);
   useEffect(() => {
-    const on = () => setRoute(read());
+    const on = () => {
+      const next = read();
+      const old = was.current;
+      was.current = next;
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const chat = old[0] === next[0] && old[0] === 'inbox';
+      if (WEBKIT || !document.startViewTransition || calm || document.hidden || chat) {
+        flushSync(() => setRoute(next));
+        if (!calm && !chat) document.querySelector('main')?.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }], { duration: 340, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+        origin = null;
+        return;
+      }
+      const from = origin?.isConnected ? origin : document.querySelector<HTMLElement>('.stage');
+      origin = null;
+      if (from) from.style.viewTransitionName = 'stage';
+      let to: HTMLElement | null = null;
+      const move = document.startViewTransition(() => {
+        flushSync(() => setRoute(next));
+        if (from) from.style.viewTransitionName = '';
+        to = document.querySelector<HTMLElement>('.stage') ?? (old[1] ? document.querySelector<HTMLElement>(`[data-morph="${CSS.escape(old[1])}"]`) : null);
+        if (to && from) to.style.viewTransitionName = 'stage';
+      });
+      const clean = () => { if (to) to.style.viewTransitionName = ''; };
+      move.finished.then(clean, clean);
+      move.ready.catch(() => {});
+    };
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);

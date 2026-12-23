@@ -1,15 +1,15 @@
-import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
+import { LayoutGroup, motion } from 'motion/react';
 import { useMemo, useRef, useState } from 'react';
 import { CHANNELS, isOpen, itemDetails, itemTitle, late, STAGES, stageTitle, toCsv, type Deal, type StageId } from '../engine/crm';
 import { date, rub } from '../engine/format';
-import { Button, Icon, Pic, Roll, Strip } from './bits';
-import { DealSheet } from './DealSheet';
+import { Button, Icon, photo, Pic, Roll, studioColor } from './bits';
 import { go, useMedia, useStore } from './store';
+import { progress } from '../engine/shop';
 
 type Sort = 'num' | 'sum' | 'deadline' | 'stage';
 const sumOf = (l: Deal[]) => l.reduce((t, d) => t + d.sum, 0);
 
-export function Deals({ id }: { id?: string }) {
+export function Deals() {
   const { s, now, act, toast } = useStore();
   const narrow = useMedia('(max-width: 899px)');
   const mouse = useMedia('(hover: hover) and (pointer: fine)');
@@ -22,11 +22,11 @@ export function Deals({ id }: { id?: string }) {
   const board = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);
 
-  const attention = s.deals.filter((d) => late(d, now)).length;
+  const attention = s.deals.filter((d) => late(d, now, s.jobs)).length;
   const list = useMemo(() => {
     const w = q.trim().toLowerCase();
     return s.deals.filter((d) => {
-      if (hot && !late(d, now)) return false;
+      if (hot && !late(d, now, s.jobs)) return false;
       if (view === 'board' && d.lost) return false;
       return !w || [String(d.num), itemTitle(d.fields), itemDetails(d.fields), d.fields.name, d.fields.contact].some((v) => v?.toLowerCase().includes(w));
     });
@@ -56,7 +56,8 @@ export function Deals({ id }: { id?: string }) {
   };
 
   const card = (d: Deal) => {
-    const why = late(d, now);
+    const why = late(d, now, s.jobs);
+    const job = s.jobs.find((j) => j.dealId === d.id);
     const next = STAGES[STAGES.findIndex((x) => x.id === d.stage) + 1];
     return (
       <motion.article
@@ -74,15 +75,20 @@ export function Deals({ id }: { id?: string }) {
         transition={{ type: 'spring', stiffness: 460, damping: 38 }}
       >
         <a href={`#/deals/${d.id}`} draggable={false} onClick={(e) => { if (dragged.current) e.preventDefault(); }}>
-          <span className="deal-pic"><Strip id={d.fields.product} square />{d.senior && <em><Icon name="star" size={14} />Старшему</em>}</span>
+          <span className="deal-pic" data-morph={d.id} style={{ background: studioColor(d.fields.product) }}>
+            {d.fields.product && <img src={photo(d.fields.product, d.fields.material)} alt="" draggable={false} decoding="async" />}
+            {d.senior && <em><Icon name="star" size={14} />Старшему</em>}
+            {job && <i className="deal-done" style={{ width: `${progress(job, now) * 100}%` }} />}
+          </span>
           <span className="deal-body">
             <b>{itemTitle(d.fields)}</b>
-            <span>{d.fields.name ?? d.fields.contact ?? 'Без имени'}</span>
+            <span>{d.fields.name ?? d.fields.contact ?? 'Без имени'}, {itemDetails(d.fields) || 'дерево не выбрано'}</span>
             <span className="deal-foot"><strong>{rub(d.sum)}</strong>{d.fields.deadline !== undefined && <span>к {date(d.fields.deadline, now)}</span>}</span>
+            {!why && d.offer && !d.offer.acceptedAt && <span className="wait-ok"><Icon name="eye" size={16} />{d.offer.seenAt ? 'клиент смотрит' : 'предложение у клиента'}</span>}
             {why && <span className="late"><Icon name="clock" size={16} />{why}</span>}
           </span>
         </a>
-        {narrow && next && <Button onClick={() => move(d, next.id)}>{next.title} <Icon name="arrow" size={18} /></Button>}
+        {narrow && next && <Button onClick={() => move(d, next.id)}>{`В «${next.title}»`} <Icon name="arrow" size={18} /></Button>}
       </motion.article>
     );
   };
@@ -97,19 +103,18 @@ export function Deals({ id }: { id?: string }) {
     const [x, y] = [v(a), v(b)];
     return (x < y ? -1 : x > y ? 1 : a.num - b.num) * sort[1];
   });
-  const open = s.deals.find((d) => d.id === id);
   const ready = sumOf(s.deals.filter((d) => d.stage === 'done' && !d.lost));
 
   return (
     <>
-      <div className="deals-head">
+      <div className="head">
         <div>
           <h1>Сделки</h1>
           <p>В работе <Roll value={sumOf(s.deals.filter(isOpen))} format={rub} />{ready > 0 && <>, ждёт выдачи <Roll value={ready} format={rub} /></>}</p>
         </div>
         <div className="deals-tools">
-          <label className="find"><Icon name="search" size={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Клиент, изделие, №" aria-label="Поиск по сделкам" /></label>
-          <button type="button" className="chip" aria-pressed={hot} onClick={() => setHot((v) => !v)}><Icon name="clock" size={18} />Требуют внимания <b>{attention}</b></button>
+          <label className="find"><Icon name="search" size={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Клиент или №" aria-label="Поиск по сделкам" /></label>
+          <button type="button" className="chip" aria-label={`Требуют внимания: ${attention}`} aria-pressed={hot} onClick={() => setHot((v) => !v)}><Icon name="clock" size={18} /><span className="chip-text">Требуют внимания</span><span className="chip-short">Срочные</span> <b>{attention}</b></button>
           <div className="segment" role="group" aria-label="Вид">
             <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}><Icon name="board" size={18} />Доска</button>
             <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><Icon name="list" size={18} />Список</button>
@@ -151,11 +156,11 @@ export function Deals({ id }: { id?: string }) {
               {sorted.map((d) => (
                 <tr key={d.id} onClick={() => go(`deals/${d.id}`)} className={d.lost ? 'lost' : ''}>
                   <td>{d.num}</td>
-                  <td><a href={`#/deals/${d.id}`} onClick={(e) => e.stopPropagation()}><Pic id={d.fields.product} /><span><b>{itemTitle(d.fields)}</b><small>{itemDetails(d.fields)}</small></span></a></td>
+                  <td><a href={`#/deals/${d.id}`} onClick={(e) => e.stopPropagation()}><span data-morph={d.id}><Pic f={d.fields} /></span><span><b>{itemTitle(d.fields)}</b><small>{itemDetails(d.fields)}</small></span></a></td>
                   <td>{d.fields.name ?? d.fields.contact}<small>{CHANNELS[d.channel]}</small></td>
                   <td className="num">{rub(d.sum)}</td>
                   <td>{d.fields.deadline !== undefined ? date(d.fields.deadline, now) : 'не указан'}</td>
-                  <td>{d.lost ? `Отказ: ${d.lost.toLowerCase()}` : stageTitle(d.stage)}{late(d, now) && <small className="late">{late(d, now)}</small>}</td>
+                  <td>{d.lost ? `Отказ: ${d.lost.toLowerCase()}` : stageTitle(d.stage)}{late(d, now, s.jobs) && <small className="late">{late(d, now, s.jobs)}</small>}</td>
                 </tr>
               ))}
             </tbody>
@@ -163,7 +168,6 @@ export function Deals({ id }: { id?: string }) {
           {!sorted.length && <p className="empty">Ничего не нашлось. Измените запрос или снимите фильтр.</p>}
         </div>
       )}
-      <AnimatePresence>{open && <DealSheet key={open.id} deal={open} onMove={(to) => move(open, to)} />}</AnimatePresence>
     </>
   );
 }

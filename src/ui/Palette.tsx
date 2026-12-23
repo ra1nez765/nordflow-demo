@@ -5,7 +5,7 @@ import { Icon, Pic } from './bits';
 import { Modal } from './Sheet';
 import { go, useStore } from './store';
 
-const PAGES = [['Входящие', 'inbox'], ['Сделки', 'deals'], ['Ответы из документов', 'answers'], ['Сводка', 'summary'], ['Правила', 'rules']];
+const PAGES = [['Сегодня', 'today'], ['Входящие', 'inbox'], ['Сделки', 'deals'], ['Цех', 'shop'], ['Ответы из документов', 'answers'], ['Правила', 'rules']];
 
 export function Palette({ onClose }: { onClose: () => void }) {
   const { s } = useStore();
@@ -15,9 +15,9 @@ export function Palette({ onClose }: { onClose: () => void }) {
     const w = q.trim().toLowerCase();
     const hit = (...v: (string | undefined)[]) => !w || v.some((x) => x?.toLowerCase().includes(w));
     return [
-      ...PAGES.filter(([t]) => hit(t)).map(([t, to]) => ({ to, title: t, sub: 'Раздел', pic: undefined, page: true })),
-      ...s.deals.filter((d) => hit(String(d.num), itemTitle(d.fields), d.fields.name, d.fields.contact)).map((d) => ({ to: `deals/${d.id}`, title: `${itemTitle(d.fields)}, ${d.fields.name ?? d.fields.contact ?? 'клиент'}`, sub: `№ ${d.num}, ${d.lost ? 'отказ' : stageTitle(d.stage).toLowerCase()}, ${rub(d.sum)}`, pic: d.fields.product, page: false })),
-      ...s.leads.filter((l) => l.status !== 'sent' && hit(l.fields.name, l.fields.contact, itemTitle(l.fields))).map((l) => ({ to: `inbox/${l.id}`, title: `${itemTitle(l.fields)}, ${l.fields.name ?? l.fields.contact ?? 'клиент'}`, sub: 'Заявка', pic: l.fields.product, page: false })),
+      ...PAGES.filter(([t]) => hit(t)).map(([t, to]) => ({ to, title: t, sub: 'Раздел', pic: {}, page: true })),
+      ...s.deals.filter((d) => hit(String(d.num), itemTitle(d.fields), d.fields.name, d.fields.contact)).map((d) => ({ to: `deals/${d.id}`, title: `${itemTitle(d.fields)}, ${d.fields.name ?? d.fields.contact ?? 'клиент'}`, sub: `№ ${d.num}, ${d.lost ? 'отказ' : stageTitle(d.stage).toLowerCase()}, ${rub(d.sum)}`, pic: d.fields, page: false })),
+      ...s.leads.filter((l) => l.status !== 'sent' && hit(l.fields.name, l.fields.contact, itemTitle(l.fields))).map((l) => ({ to: `inbox/${l.id}`, title: `${itemTitle(l.fields)}, ${l.fields.name ?? l.fields.contact ?? 'клиент'}`, sub: 'Заявка', pic: l.fields, page: false })),
     ].slice(0, 9);
   }, [q, s]);
   const pick = Math.min(at, items.length - 1);
@@ -34,7 +34,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
       <ul id="found" role="listbox">
         {items.map((x, i) => (
           <li key={x.to} id={`f${i}`} role="option" aria-selected={i === pick} onPointerMove={() => setAt(i)} onClick={() => choose(x.to)}>
-            {x.page ? <span className="pic pic-page"><Icon name="arrow" size={18} /></span> : <Pic id={x.pic} />}
+            {x.page ? <span className="pic pic-page"><Icon name="arrow" size={18} /></span> : <Pic f={x.pic} />}
             <span><b>{x.title}</b><small>{x.sub}</small></span>
           </li>
         ))}
